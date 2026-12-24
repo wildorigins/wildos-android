@@ -1,0 +1,42 @@
+# Wild OS Link for Android
+
+Links an Android phone (Android 11 or newer) with a Wild OS PC, for everything in Settings > Linked devices. The two talk straight to each other on your own network, encrypted, with no account and no server.
+
+What works:
+
+- Notifications show on the PC. Dismiss them, press their buttons and reply from there.
+- Texts show on the PC, and you can reply. One-time codes stay hidden until you ask.
+- See who is calling, and answer or decline. The sound stays on the phone. Hanging up from the PC needs wildos-link 0.1.9; before that, hang up on the phone.
+- What you copy on the PC arrives on the phone. Sending the phone's clipboard takes a tap: Android does not let an app read it in the background.
+- Send files, links and text either way. New photos can go to the PC's Pictures, and the PC's Files can open the phone's storage. Both start switched off.
+- Play, pause and skip what is playing on the PC.
+- Ring one from the other.
+- Approve admin prompts on the PC with a fingerprint or PIN.
+- Battery and signal on the PC.
+
+Not possible from an ordinary Android app: call audio through the PC and switching the hotspot on. The phone's camera and screen on the PC are not built.
+
+It speaks the same protocol as Wild OS Mobile, so any PC with Linked devices can link with it.
+
+## Build
+
+Everything runs in Docker. The first time, build the image:
+
+    docker build -t wildos-android tools
+    tools/gradle.sh :app:assembleRelease
+
+The app is then in `app/build/outputs/apk/release`. Without a signing key it is signed with the debug key, which is fine for trying it and no good for handing out: Android refuses an update signed with a different key. For a real release pass `-PWILDOS_STORE_FILE`, `-PWILDOS_STORE_PASSWORD`, `-PWILDOS_KEY_ALIAS` and `-PWILDOS_KEY_PASSWORD`, and keep the key and a backup of it out of this repo.
+
+## Test
+
+    tools/gradle.sh :link:test      # the protocol by itself
+    tests/daemon.sh                 # the protocol against the real wildos-link
+    tools/emulator.sh start && tools/emulator.sh ready
+    tests/app.py                    # the app on Android 16 against the real wildos-link
+
+The last two need a Wild OS image and a checkout of the Wild OS repo. `tests/app.py --daemon FOLDER` tries a changed wildos-link.
+
+## Where things are
+
+- `link/`: the protocol, plain Kotlin with no Android in it. `Engine.kt` keeps the sessions, `Pairing.kt` links a PC, `Tls.kt` holds each session to the key that was paired.
+- `app/`: the Android side. `Link.kt` ties the engine to the service and the screens, and each integration has its own file.

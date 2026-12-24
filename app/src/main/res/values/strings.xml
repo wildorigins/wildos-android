@@ -1,0 +1,120 @@
+<resources>
+    <string name="app_name">Wild OS Link</string>
+    <string name="share_label">Send to your PC</string>
+
+    <!-- The link's own notification -->
+    <string name="channel_link">Link status</string>
+    <string name="channel_files">Files and links from your PC</string>
+    <string name="channel_approve">Approval requests</string>
+    <string name="channel_ring">Ringing this phone</string>
+    <string name="connected_to">Connected to %1$s</string>
+    <string name="looking_for">Waiting for %1$s</string>
+    <string name="ready_to_pair">Ready to link a PC</string>
+    <string name="send_clipboard">Send clipboard</string>
+
+    <!-- Home -->
+    <string name="link_title">Link your PC</string>
+    <string name="link_text">See this phone\'s notifications, texts and calls on your Wild OS PC, copy on one and paste on the other, and send files between them. It works straight between the two, with no account.</string>
+    <string name="link_a_pc">Link a PC</string>
+    <string name="link_another">Link another PC</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_never">Not connected</string>
+    <string name="status_seen">Not connected, last seen %1$s</string>
+    <string name="not_connected_hint">Both have to be on the same network, and the PC\'s network marked as Home in its Firewall settings.</string>
+    <string name="send_files">Send files</string>
+    <string name="ring_pc">Ring PC</string>
+    <string name="playing_on">Playing on %1$s</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+
+    <string name="group_everyday">Share with this PC</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_text">Show them on the PC and reply from there</string>
+    <string name="calls">Calls</string>
+    <string name="calls_text">See who is calling, answer or decline. The sound stays on this phone</string>
+    <string name="texts">Texts</string>
+    <string name="texts_text">New texts show on the PC, and you can reply</string>
+    <string name="clipboard">Clipboard</string>
+    <string name="clipboard_text">What you copy on the PC arrives here. To send yours, tap Send clipboard: Android does not let apps read it in the background</string>
+    <string name="files">Send and receive files</string>
+    <string name="files_text">Files from the PC are saved in Downloads</string>
+    <string name="browse">Open this phone in Files</string>
+    <string name="browse_text">The PC can look through this phone\'s storage and copy from it</string>
+    <string name="photos">Send new photos</string>
+    <string name="photos_text">Photos and screenshots you take from now on are copied to the PC</string>
+    <string name="media">Control what is playing</string>
+    <string name="media_text">Play, pause and skip on the PC from here</string>
+    <string name="ring">Ring to find</string>
+    <string name="ring_text">The PC can ring this phone, even on silent</string>
+    <string name="group_security">Security</string>
+    <string name="approve">Approve requests</string>
+    <string name="approve_text">Answer admin prompts and sudo with your fingerprint. Turn on Approve with your phone on the PC too</string>
+    <string name="approve_needs_lock">Set a screen lock on this phone first</string>
+    <string name="group_phone">This phone</string>
+    <string name="battery_title">Let it run in the background</string>
+    <string name="battery_text">Android may stop the link to save battery. Choose Unrestricted to keep it connected</string>
+    <string name="unpair">Unlink %1$s</string>
+    <string name="unpair_title">Unlink %1$s?</string>
+    <string name="unpair_text">The phone and the PC forget each other, on both sides. You can link them again at any time.</string>
+    <string name="cancel">Cancel</string>
+    <string name="unlink">Unlink</string>
+
+    <string name="listener_title">Allow notification access</string>
+    <string name="listener_text">On the next screen, turn on Wild OS Link. If the switch is greyed out, open this app\'s App info, tap the three dots at the top and choose Allow restricted settings, then try again.</string>
+    <string name="app_info">App info</string>
+    <string name="go_on">Continue</string>
+
+    <!-- Linking -->
+    <string name="pair_looking">Looking for your PC</string>
+    <string name="pair_how">On the PC, open Settings > Linked devices and choose Link a device. Keep both on the same network.</string>
+    <string name="pair_ready">Ready to link</string>
+    <string name="pair_not_open">Choose Link a device on this PC first</string>
+    <string name="pair_quiet">Nothing found yet. Check that the PC\'s network is marked as Home in Settings > Privacy and security > Firewall, and that both are on the same network. You can also type the PC\'s address.</string>
+    <string name="pair_address">Address, such as 192.168.1.20</string>
+    <string name="pair_by_address">Link by address</string>
+    <string name="pair_connecting">Connecting</string>
+    <string name="pair_same_code">Same code on the PC?</string>
+    <string name="pair_match">Codes match, pair</string>
+    <string name="pair_waiting">Now confirm on the PC.</string>
+    <string name="pair_failed">Not linked</string>
+    <string name="pair_why_refused">Linking was cancelled on one side.</string>
+    <string name="pair_why_unreachable">The PC did not answer. Check that Link a device is open there, and that its network is marked as Home.</string>
+    <string name="pair_why_mismatch">The PC could not prove who it is, so nothing was linked. Try again on a network you trust.</string>
+    <string name="pair_why_timeout">Nobody confirmed in time.</string>
+    <string name="pair_why_other">The connection was lost. Try again.</string>
+    <string name="try_again">Try again</string>
+    <string name="close">Close</string>
+
+    <!-- What arrives -->
+    <string name="receiving">Receiving %1$s</string>
+    <string name="sending">Sending %1$s</string>
+    <string name="from_pc">From %1$s</string>
+    <string name="link_from">Link from %1$s</string>
+    <string name="text_from">Text from %1$s</string>
+    <string name="open">Open</string>
+    <string name="copy">Copy</string>
+    <string name="saved_in_downloads">Saved in Downloads</string>
+    <string name="not_arrived">A file from %1$s did not arrive</string>
+    <string name="not_sent">%1$s was not sent</string>
+    <string name="ringing">%1$s is ringing this phone</string>
+    <string name="ringing_stop">Tap to stop</string>
+    <string name="stop">Stop</string>
+    <string name="clipboard_sent">Clipboard sent to your PC</string>
+    <string name="clipboard_empty">There is no text on the clipboard</string>
+    <string name="no_pc">No PC is connected</string>
+    <plurals name="files_on_the_way">
+        <item quantity="one">Sending %1$d file to your PC</item>
+        <item quantity="other">Sending %1$d files to your PC</item>
+    </plurals>
+    <string name="sent_to_pc">Sent to your PC</string>
+
+    <!-- Approvals -->
+    <string name="approve_for">%1$s is asking</string>
+    <string name="approve_yes">Approve</string>
+    <string name="approve_no">Deny</string>
+    <string name="approve_only_if">Only approve this if you started it just now.</string>
+    <string name="approve_late">This request ran out.</string>
+    <string name="approve_prompt">Approve on %1$s</string>
+</resources>
