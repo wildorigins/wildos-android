@@ -12,14 +12,14 @@ Links an Android phone (Android 11 or newer) with a Wild OS PC, for everything i
 2. On the PC, open Settings > Linked devices and choose Link a device. The PC's network has to be marked as Home in Settings > Privacy and security > Firewall.
 3. In the app, tap Link a PC, check that both show the same code and confirm on both.
 
-If the switch for notifications, texts or calls is greyed out in Android's settings, open the app's App info, tap the three dots at the top and choose Allow restricted settings.
+Android holds back notifications, texts and accessibility from apps that don't come from an app store. When that happens the app says so and takes you to the right place: App info, the three dots at the top, Allow restricted settings.
 
 The app doesn't update by itself yet. New versions are on the releases page and install over the old one.
 
 What works:
 
 - Notifications show on the PC. Dismiss them, press their buttons and reply from there.
-- Texts show on the PC, and you can reply. One-time codes stay hidden until you ask.
+- Texts show on the PC, and you can reply. A one-time code gets a Copy code button on the PC and stays hidden until you ask.
 - See who is calling, and answer or decline. The sound stays on the phone. Hanging up from the PC needs wildos-link 0.1.9; before that, hang up on the phone.
 - What you copy on the PC arrives on the phone. Sending the phone's clipboard takes a tap: Android does not let an app read it in the background.
 - Send files, links and text either way. New photos can go to the PC's Pictures, and the PC's Files can open the phone's storage. Both start switched off.
@@ -27,8 +27,9 @@ What works:
 - Ring one from the other.
 - Approve admin prompts on the PC with a fingerprint or PIN.
 - Battery and signal on the PC.
+- A small picture of your home screen in the PC's Phone widget. It starts switched off, because Android only allows it through Accessibility. It is never taken of an app, the recent apps, your notifications or the lock screen, and not at all on a launcher where the app can't be sure.
 
-Not possible from an ordinary Android app: call audio through the PC and switching the hotspot on. The phone's camera and screen on the PC are not built.
+Not possible from an ordinary Android app: call audio through the PC and switching the hotspot on. The phone's camera on the PC and controlling the phone from it are not built.
 
 It speaks the same protocol as Wild OS Mobile, so any PC with Linked devices can link with it.
 

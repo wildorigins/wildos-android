@@ -1,11 +1,13 @@
 package io.wildos.link
 
 import android.Manifest
+import android.app.AppOpsManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import android.text.format.DateUtils
 import android.widget.Toast
@@ -19,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -56,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,6 +67,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -70,10 +75,21 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     // Permissions are given on Android's own screens; this has everything looked at again.
     private var visit by mutableIntStateOf(0)
-    private var explain by mutableStateOf(false)
+    private var explain by mutableStateOf<Access?>(null)
     private var sendTo = ""
 
-    private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { recheck() }
+    // Android holds notifications, texts and accessibility back from an app that came from a
+    // download, and refuses without a word. What was wanted waits here while
+    // the person lifts that in App info.
+    private var blocked by mutableStateOf(false)
+    private var wanted: (() -> Unit)? = null
+    private var lifting = false
+    private var visiting: Access? = null
+
+    private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { given ->
+        recheck()
+        if (given.any { (name, yes) -> !yes && !shouldShowRequestPermissionRationale(name) } && wanted != null) blocked = true else wanted = null
+    }
     private val pick = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) Outgoing.files(sendTo, it) }
 
     override fun onCreate(state: Bundle?) {
@@ -88,7 +104,8 @@ class MainActivity : ComponentActivity() {
                         Arrangement.spacedBy(12.dp),
                     ) { if (pairing == PairState.Idle) Home() else Linking(pairing) }
                 }
-                if (explain) ListenerDialog()
+                explain?.let { AccessDialog(it) }
+                if (blocked) BlockedDialog()
             }
         }
     }
@@ -98,6 +115,51 @@ class MainActivity : ComponentActivity() {
         Approvals.screen = this
         Link.wake()
         recheck()
+        val again = wanted
+        val visited = visiting
+        if (visited != null) {
+            visiting = null
+            if (visited.allowed()) wanted = null else blocked = true
+        } else if (lifting) {
+            lifting = false
+            // Where Android does not say, asking again is the way to find out.
+            if (heldBack() != true && again != null) again()
+        }
+    }
+
+    /** Whether Android holds this app back as one from a download; null where it does not say. */
+    private fun heldBack(): Boolean? = try {
+        when (getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow("android:access_restricted_settings", Process.myUid(), packageName)) {
+            AppOpsManager.MODE_ALLOWED, AppOpsManager.MODE_DEFAULT -> false
+            else -> true
+        }
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private fun askFor(vararg permissions: String) {
+        wanted = { askFor(*permissions) }
+        ask.launch(arrayOf(*permissions))
+    }
+
+    /** What Android gives on a page of its Settings and not in a dialog. */
+    private class Access(val title: Int, val text: Int, val page: Intent, val allowed: () -> Boolean)
+
+    private val listener by lazy {
+        Access(
+            R.string.listener_title, R.string.listener_text,
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, PhoneNotifications.component(this).flattenToString()),
+        ) { PhoneNotifications.allowed(this) }
+    }
+    private val homePicture by lazy {
+        Access(R.string.screen_title, R.string.screen_how, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) { HomePicture.allowed(this) }
+    }
+
+    private fun visit(access: Access) {
+        wanted = { visit(access) }
+        visiting = access
+        open(access.page)
     }
 
     override fun onPause() {
@@ -119,7 +181,7 @@ class MainActivity : ComponentActivity() {
         val pc = pcs.firstOrNull { it.device.id == chosen } ?: pcs.firstOrNull()
         Row(Modifier.padding(top = 20.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Image(painterResource(R.drawable.brand), null, Modifier.size(32.dp))
-            Words(stringResource(R.string.app_name), 26, 550, Modifier.semantics { heading() })
+            Words(stringResource(R.string.app_name), 26, 550, Modifier.weight(1f, fill = false).semantics { heading() })
             Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Wild.control).padding(horizontal = 8.dp, vertical = 3.dp)) {
                 Words(stringResource(R.string.alpha), 13, 480, color = Wild.accentText)
             }
@@ -144,9 +206,9 @@ class MainActivity : ComponentActivity() {
         // Read so a visit to Android's settings redraws the switches.
         val seen = visit
         Group(R.string.group_everyday) {
-            Feature(pc, seen, R.string.notifications, R.string.notifications_text, "notifications") { explain = true }
-            Feature(pc, seen, R.string.texts, R.string.texts_text, "sms") { ask.launch(Link.TEXT_PERMISSIONS + Manifest.permission.READ_CONTACTS) }
-            Feature(pc, seen, R.string.calls, R.string.calls_text, "telephony") { ask.launch(Link.CALL_PERMISSIONS + Manifest.permission.READ_CONTACTS) }
+            Feature(pc, seen, R.string.notifications, R.string.notifications_text, "notifications") { explain = listener }
+            Feature(pc, seen, R.string.texts, R.string.texts_text, "sms") { askFor(*Link.TEXT_PERMISSIONS, Manifest.permission.READ_CONTACTS) }
+            Feature(pc, seen, R.string.calls, R.string.calls_text, "telephony") { askFor(*Link.CALL_PERMISSIONS, Manifest.permission.READ_CONTACTS) }
             Feature(pc, seen, R.string.clipboard, R.string.clipboard_text, "clipboard") {}
             Feature(pc, seen, R.string.files, R.string.files_text, "share") {}
             if ("share" !in pc.device.off) {
@@ -155,6 +217,7 @@ class MainActivity : ComponentActivity() {
             }
             Feature(pc, seen, R.string.media, R.string.media_text, "mpris") {}
             Feature(pc, seen, R.string.ring, R.string.ring_text, "findmyphone") {}
+            Feature(pc, seen, R.string.screen, R.string.screen_text, HomePicture.FEATURE) { explain = homePicture }
         }
         Group(R.string.group_security) {
             Feature(pc, seen, R.string.approve, R.string.approve_text, "approve") {
@@ -204,19 +267,20 @@ class MainActivity : ComponentActivity() {
             )
         }
         if (!pc.reachable) Words(stringResource(R.string.not_connected_hint), 14, color = Wild.muted)
-        if (pc.reachable) Row(Modifier.padding(top = 6.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-            val each = Modifier.weight(1f).fillMaxHeight()
+        if (pc.reachable) {
             fun can(feature: String) = feature in pc.offers && feature !in pc.device.off
-            WideButton(stringResource(R.string.send_files), each, enabled = can("share")) {
-                sendTo = pc.device.id
-                pick.launch(arrayOf("*/*"))
-            }
-            WideButton(stringResource(R.string.send_clipboard), each, enabled = can("clipboard")) {
-                Toast.makeText(this@MainActivity, Clip.send(this@MainActivity), Toast.LENGTH_SHORT).show()
-            }
-            WideButton(stringResource(R.string.ring_pc), each, enabled = can("findmyphone")) {
-                Thread { Link.engine?.send(pc.device.id, "kdeconnect.findmyphone.request") }.start()
-            }
+            Buttons(
+                Press(R.string.send_files, can("share")) {
+                    sendTo = pc.device.id
+                    pick.launch(arrayOf("*/*"))
+                },
+                Press(R.string.send_clipboard, can("clipboard")) {
+                    Toast.makeText(this@MainActivity, Clip.send(this@MainActivity), Toast.LENGTH_SHORT).show()
+                },
+                Press(R.string.ring_pc, can("findmyphone")) {
+                    Thread { Link.engine?.send(pc.device.id, "kdeconnect.findmyphone.request") }.start()
+                },
+            )
         }
     }
 
@@ -225,11 +289,11 @@ class MainActivity : ComponentActivity() {
         Words(stringResource(R.string.playing_on, pc), 13, color = Wild.muted)
         Words(player.title, 17, 550, lines = 2)
         if (player.artist.isNotEmpty()) Words(player.artist, 15, color = Wild.muted, lines = 1)
-        Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) {
-            WideButton(stringResource(R.string.previous), Modifier.weight(1f), enabled = player.canPrevious) { PcMedia.press(player, "Previous") }
-            WideButton(stringResource(if (player.playing) R.string.pause else R.string.play), Modifier.weight(1f), primary = true) { PcMedia.press(player, "PlayPause") }
-            WideButton(stringResource(R.string.next), Modifier.weight(1f), enabled = player.canNext) { PcMedia.press(player, "Next") }
-        }
+        Buttons(
+            Press(R.string.previous, player.canPrevious) { PcMedia.press(player, "Previous") },
+            Press(if (player.playing) R.string.pause else R.string.play, primary = true) { PcMedia.press(player, "PlayPause") },
+            Press(R.string.next, player.canNext) { PcMedia.press(player, "Next") },
+        )
     }
 
     /** A switch the link carries. One that still needs Android's permission is off, and asks when turned on. */
@@ -262,19 +326,42 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun ListenerDialog() = AlertDialog(
-        onDismissRequest = { explain = false },
+    private fun AccessDialog(access: Access) = AlertDialog(
+        onDismissRequest = { explain = null },
         containerColor = Wild.card,
-        title = { Words(stringResource(R.string.listener_title), 20, 550) },
-        text = { Words(stringResource(R.string.listener_text), 15, color = Wild.muted) },
+        title = { Words(stringResource(access.title), 20, 550) },
+        text = { Words(stringResource(access.text), 15, color = Wild.muted) },
         confirmButton = {
             WideButton(stringResource(R.string.go_on), primary = true) {
-                explain = false
-                open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, PhoneNotifications.component(this).flattenToString()))
+                explain = null
+                visit(access)
             }
         },
-        dismissButton = { WideButton(stringResource(R.string.app_info)) { explain = false; appInfo() } },
+        dismissButton = { WideButton(stringResource(R.string.cancel)) { explain = null } },
+    )
+
+    @Composable
+    private fun BlockedDialog() = AlertDialog(
+        onDismissRequest = { blocked = false },
+        containerColor = Wild.card,
+        title = { Words(stringResource(R.string.blocked_title), 20, 550) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Words(stringResource(R.string.blocked_text), 15, color = Wild.muted)
+                Words(stringResource(R.string.blocked_step_1), 15)
+                Words(stringResource(R.string.blocked_step_2), 15)
+                Words(stringResource(R.string.blocked_step_3), 15)
+                Words(stringResource(R.string.blocked_else), 14, color = Wild.muted)
+            }
+        },
+        confirmButton = {
+            WideButton(stringResource(R.string.open_app_info), primary = true) {
+                blocked = false
+                lifting = true
+                appInfo()
+            }
+        },
+        dismissButton = { WideButton(stringResource(R.string.cancel)) { blocked = false; wanted = null } },
     )
 
     // Linking
@@ -364,6 +451,25 @@ class MainActivity : ComponentActivity() {
 }
 
 // Pieces
+
+private class Press(val text: Int, val enabled: Boolean = true, val primary: Boolean = false, val press: () -> Unit)
+
+/** Buttons side by side, or one under the other when a word would not fit its button whole. */
+@Composable
+private fun Buttons(vararg presses: Press) = BoxWithConstraints(Modifier.padding(top = 6.dp)) {
+    val measurer = rememberTextMeasurer()
+    val words = presses.map { stringResource(it.text) }
+    val style = wordStyle(BUTTON_SIZE, BUTTON_WEIGHT)
+    val density = LocalDensity.current
+    val gaps = 8.dp * (presses.size - 1)
+    val room = with(density) { ((maxWidth - gaps) / presses.size - BUTTON_SIDE * 2).toPx() }
+    val fits = words.all { text -> text.split(' ').all { measurer.measure(it, style, maxLines = 1).size.width <= room } }
+    if (fits) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+        presses.forEachIndexed { i, it -> WideButton(words[i], Modifier.weight(1f).fillMaxHeight(), it.primary, it.enabled, it.press) }
+    } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        presses.forEachIndexed { i, it -> WideButton(words[i], Modifier.fillMaxWidth(), it.primary, it.enabled, it.press) }
+    }
+}
 
 @Composable
 private fun Slab(content: @Composable ColumnScope.() -> Unit) =

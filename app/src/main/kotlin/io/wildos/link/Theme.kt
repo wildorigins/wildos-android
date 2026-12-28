@@ -81,13 +81,20 @@ fun WildTheme(content: @Composable () -> Unit) {
 fun Words(text: String, size: Int = 16, weight: Int = 400, modifier: Modifier = Modifier, color: Color = Wild.ink, align: TextAlign? = null, lines: Int = Int.MAX_VALUE) =
     Text(
         text, modifier, color, textAlign = align, maxLines = lines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        style = TextStyle(fontFamily = Albert, fontSize = size.sp, fontWeight = FontWeight(weight), lineHeight = (size * 1.35f).sp, fontFeatureSettings = "tnum"),
+        style = wordStyle(size, weight),
     )
+
+fun wordStyle(size: Int, weight: Int) =
+    TextStyle(fontFamily = Albert, fontSize = size.sp, fontWeight = FontWeight(weight), lineHeight = (size * 1.35f).sp, fontFeatureSettings = "tnum")
+
+const val BUTTON_SIZE = 15
+const val BUTTON_WEIGHT = 480
+val BUTTON_SIDE = 10.dp
 
 @Composable
 fun WideButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true, press: () -> Unit) = Box(
     modifier.clip(RoundedCornerShape(16.dp)).background(if (primary) Wild.accent else Wild.control)
         .clickable(enabled, role = Role.Button, onClick = press).alpha(if (enabled) 1f else 0.4f)
-        .heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+        .heightIn(min = 52.dp).padding(horizontal = BUTTON_SIDE, vertical = 12.dp),
     Alignment.Center,
-) { Words(text, 16, 480, color = if (primary) AccentInk else Wild.ink, align = TextAlign.Center) }
+) { Words(text, BUTTON_SIZE, BUTTON_WEIGHT, color = if (primary) AccentInk else Wild.ink, align = TextAlign.Center) }

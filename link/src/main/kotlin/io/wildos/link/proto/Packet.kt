@@ -79,4 +79,5 @@ private val FEATURES = listOf(
     "kdeconnect.mpris" to "mpris",
     "kdeconnect.battery" to "battery",
     "wildos.approve." to "approve",
+    "wildos.screen" to "screen",
 )

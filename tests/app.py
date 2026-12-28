@@ -249,6 +249,17 @@ def texts():
     check(until(lambda: noticed(f"On my way {RUN}")), "a text shows on the PC")
     adb("emu", "sms", "send", "447700900124", "Your login code is 482913")
     check(until(lambda: heard(r'482913.*"sensitive":true')), "a one-time code is marked, so the PC hides it")
+    if args.daemon:
+        code = until(lambda: notice("Verification code", "copy"))
+        if check(code, "the PC offers Copy code"):
+            push(code["id"], "copy")
+            check(until(lambda: '{"clipboard": "482913"}' in pc("cat /tmp/fakes.log")), "and it copies the code alone")
+    sh(f"cmd notification post -S bigtext -t 'Bank {RUN}' code1 'Your security code is 771204'")
+    if args.daemon:
+        code = until(lambda: notice("Verification code", "wildos:copy"))
+        if check(code, "a code in another app's notification has Copy code too"):
+            push(code["id"], "wildos:copy")
+            check(until(lambda: '{"clipboard": "771204"}' in pc("cat /tmp/fakes.log")), "and it copies that code")
     tell("kdeconnect.sms.request", sendSms=True, addresses=[{"address": "447700900123"}], messageBody=f"See you soon {RUN}")
     check(until(lambda: f"See you soon {RUN}" in sh("content query --uri content://sms/sent --projection body")), "a reply from the PC is sent as a text")
 
@@ -344,6 +355,22 @@ tap("is ringing this phone")
 check(until(lambda: "is ringing this phone" not in sh("dumpsys notification --noredact | sed '/Archive/,$d'")), "and a tap on that stops it")
 sh("cmd statusbar collapse")
 
+sh("input keyevent WAKEUP; wm dismiss-keyguard; am start -a android.settings.SETTINGS")
+time.sleep(1)
+sh(f"settings put secure enabled_accessibility_services {APP}/io.wildos.link.HomePicture; settings put secure accessibility_enabled 1")
+PICTURE = r"'wildos.screen', [^\n]*\"width\":270"
+time.sleep(2.5)
+sh("input keyevent HOME; cmd statusbar expand-notifications")
+time.sleep(2.5)
+sh("am start -a android.settings.SETTINGS; cmd statusbar collapse")
+time.sleep(2)
+sh("input keyevent APP_SWITCH")
+time.sleep(2.5)
+early = heard(PICTURE)
+sh("input keyevent HOME")
+picture = until(lambda: heard(PICTURE))
+check(picture, "the home screen's picture goes to the PC")
+check(not early, "and none of the notifications, an app or the recent apps")
 crashes = sh(f"logcat -d -b crash")
 check(APP not in crashes, "nothing crashed" + ("" if APP not in crashes else "\n" + crashes[-1500:]))
 if not args.keep:

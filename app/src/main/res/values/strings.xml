@@ -61,9 +61,20 @@
     <string name="cancel">Cancel</string>
     <string name="unlink">Unlink</string>
 
+    <string name="screen">Home screen on the PC</string>
+    <string name="screen_text">The Phone widget shows a small picture of your home screen, never your apps or lock screen</string>
+    <string name="screen_title">Allow accessibility access</string>
+    <string name="screen_how">Android only lets an app picture the home screen through Accessibility. On the next screen, find Wild OS Link under Downloaded apps or Installed apps, turn it on, then come back here. It takes no pictures of your apps, messages or lock screen.</string>
+    <string name="screen_service">Sends your linked PC a small picture of your home screen for its Phone widget. It takes no pictures of your apps, messages or lock screen.</string>
     <string name="listener_title">Allow notification access</string>
-    <string name="listener_text">On the next screen, turn on Wild OS Link. If the switch is greyed out, open this app\'s App info, tap the three dots at the top and choose Allow restricted settings, then try again.</string>
-    <string name="app_info">App info</string>
+    <string name="listener_text">On the next screen, turn on Wild OS Link, then come back here.</string>
+    <string name="blocked_title">Android is blocking this</string>
+    <string name="blocked_text">Android holds this back from apps that did not come from an app store. To allow it:</string>
+    <string name="blocked_step_1">1. Open App info.</string>
+    <string name="blocked_step_2">2. Tap the three dots at the top and choose Allow restricted settings.</string>
+    <string name="blocked_step_3">3. Come back here.</string>
+    <string name="blocked_else">No three dots? Tap Permissions there and allow it.</string>
+    <string name="open_app_info">Open App info</string>
     <string name="go_on">Continue</string>
 
     <string name="alpha">Alpha</string>
