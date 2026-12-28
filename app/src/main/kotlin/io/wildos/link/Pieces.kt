@@ -223,8 +223,9 @@ fun Toggle(icon: ImageVector, title: Int, text: Int, on: Boolean, change: (Boole
 ) {
     val at by animateDpAsState(if (on) 24.dp else 4.dp, spring(0.72f, 420f), label = "knob")
     val track by animateColorAsState(if (on) Wild.accent else Wild.track, tween(200), label = "track")
+    val block by animateColorAsState(if (on) AccentInk else Color.White, tween(200), label = "block")
     Box(Modifier.size(52.dp, 32.dp).clip(RoundedCornerShape(9.dp)).background(track)) {
-        Box(Modifier.offset(at, 4.dp).size(24.dp).clip(RoundedCornerShape(6.dp)).background(Color.White))
+        Box(Modifier.offset(at, 4.dp).size(24.dp).clip(RoundedCornerShape(6.dp)).background(block))
     }
 }
 
