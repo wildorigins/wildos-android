@@ -12,7 +12,7 @@ Links an Android phone (Android 11 or newer) with a Wild OS PC, for everything i
 2. On the PC, open Settings > Linked devices and choose Link a device. The PC's network has to be marked as Home in Settings > Privacy and security > Firewall.
 3. In the app, tap Link a PC, check that both show the same code and confirm on both.
 
-Android holds back notifications and texts from apps that don't come from an app store. When that happens the app says so and takes you to the right place: App info, the three dots at the top, Allow restricted settings.
+Android holds back notifications, texts and accessibility from apps that don't come from an app store. When that happens the app says so and takes you to the right place: App info, the three dots at the top, Allow restricted settings.
 
 The app doesn't update by itself yet. New versions are on the releases page and install over the old one.
 
@@ -27,8 +27,9 @@ What works:
 - Ring one from the other.
 - Approve admin prompts on the PC with a fingerprint or PIN. Android asks for it as you open the request, and shows where the sensor is on your phone.
 - Battery and signal on the PC.
+- A small picture of your home screen in the PC's Phone widget. It starts switched off, because Android only allows it through Accessibility. Some banking apps won't run while any app has that, so turn it off again if yours stops. It is never taken of an app, the recent apps, your notifications or the lock screen, and not at all on a launcher where the app can't be sure.
 
-Not possible from an ordinary Android app: call audio through the PC and switching the hotspot on. A picture of the phone's home screen in the PC's Phone widget would need Accessibility access, and banking apps can refuse to run while any app has it. The phone's camera on the PC and controlling the phone from it are not built.
+Not possible from an ordinary Android app: call audio through the PC and switching the hotspot on. The phone's camera on the PC and controlling the phone from it are not built.
 
 It speaks the same protocol as Wild OS Mobile, so any PC with Linked devices can link with it.
 
