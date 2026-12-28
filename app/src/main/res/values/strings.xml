@@ -66,6 +66,15 @@
     <string name="app_info">App info</string>
     <string name="go_on">Continue</string>
 
+    <string name="alpha">Alpha</string>
+    <string name="group_about">About</string>
+    <string name="version">Version %1$s</string>
+    <string name="alpha_text">An early version for testing. Some things will not work on every phone yet</string>
+    <string name="new_versions">Look for a new version</string>
+    <string name="new_versions_text">The app does not update by itself yet. This opens the download page</string>
+    <string name="report">Report a problem</string>
+    <string name="report_text">Tell us what happened, and which phone you have</string>
+
     <!-- Linking -->
     <string name="pair_looking">Looking for your PC</string>
     <string name="pair_how">On the PC, open Settings > Linked devices and choose Link a device. Keep both on the same network.</string>

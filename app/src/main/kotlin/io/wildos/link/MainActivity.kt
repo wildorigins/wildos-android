@@ -120,6 +120,9 @@ class MainActivity : ComponentActivity() {
         Row(Modifier.padding(top = 20.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Image(painterResource(R.drawable.brand), null, Modifier.size(32.dp))
             Words(stringResource(R.string.app_name), 26, 550, Modifier.semantics { heading() })
+            Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Wild.control).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                Words(stringResource(R.string.alpha), 13, 480, color = Wild.accentText)
+            }
         }
         if (pc == null) {
             Card {
@@ -128,6 +131,8 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.height(4.dp))
                 WideButton(stringResource(R.string.link_a_pc), Modifier.fillMaxWidth(), primary = true, press = ::startLinking)
             }
+            About()
+            Spacer(Modifier.height(24.dp))
             return
         }
         if (pcs.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,12 +168,26 @@ class MainActivity : ComponentActivity() {
         var unlinking by remember { mutableStateOf(false) }
         WideButton(stringResource(R.string.link_another), Modifier.fillMaxWidth(), press = ::startLinking)
         WideButton(stringResource(R.string.unpair, pc.device.name), Modifier.fillMaxWidth()) { unlinking = true }
+        About()
         Spacer(Modifier.height(24.dp))
         if (unlinking) Question(
             stringResource(R.string.unpair_title, pc.device.name), stringResource(R.string.unpair_text), stringResource(R.string.unlink),
             { unlinking = false },
         ) { unlinking = false; Link.unpair(pc.device.id) }
     }
+
+    @Composable
+    private fun ColumnScope.About() = Group(R.string.group_about) {
+        val version = remember { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
+        Column(Modifier.padding(18.dp, 12.dp)) {
+            Words(stringResource(R.string.version, version), 16, 480)
+            Words(stringResource(R.string.alpha_text), 14, color = Wild.muted)
+        }
+        Tappable(R.string.new_versions, R.string.new_versions_text) { web("https://github.com/wildorigins/wildos-android/releases") }
+        Tappable(R.string.report, R.string.report_text) { web("https://github.com/wildorigins/wildos-android/issues") }
+    }
+
+    private fun web(address: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
 
     @Composable
     private fun PcCard(pc: Pc) = Card {

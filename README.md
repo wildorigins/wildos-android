@@ -2,6 +2,20 @@
 
 Links an Android phone (Android 11 or newer) with a Wild OS PC, for everything in Settings > Linked devices. The two talk straight to each other on your own network, encrypted, with no account and no server.
 
+**This is an alpha.** It passes its tests on an emulated Android 16 phone, but it has hardly been tried on real ones. Expect rough edges, and don't rely on it for anything important yet. [Tell us](https://github.com/wildorigins/wildos-android/issues) what works and what doesn't, with the phone you have.
+
+![Wild OS Link](docs/screens.png)
+
+## Install
+
+1. On the phone, download the `.apk` from the [latest release](https://github.com/wildorigins/wildos-android/releases) and open it. Android asks you to allow installs from your browser the first time, and may warn that it doesn't know the app.
+2. On the PC, open Settings > Linked devices and choose Link a device. The PC's network has to be marked as Home in Settings > Privacy and security > Firewall.
+3. In the app, tap Link a PC, check that both show the same code and confirm on both.
+
+If the switch for notifications, texts or calls is greyed out in Android's settings, open the app's App info, tap the three dots at the top and choose Allow restricted settings.
+
+The app doesn't update by itself yet. New versions are on the releases page and install over the old one.
+
 What works:
 
 - Notifications show on the PC. Dismiss them, press their buttons and reply from there.
@@ -40,3 +54,7 @@ The last two need a Wild OS image and a checkout of the Wild OS repo. `tests/app
 
 - `link/`: the protocol, plain Kotlin with no Android in it. `Engine.kt` keeps the sessions, `Pairing.kt` links a PC, `Tls.kt` holds each session to the key that was paired.
 - `app/`: the Android side. `Link.kt` ties the engine to the service and the screens, and each integration has its own file.
+
+## Licence
+
+GPL-3.0-or-later. The Albert Sans font is under the SIL Open Font License.
