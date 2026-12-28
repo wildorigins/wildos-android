@@ -1,12 +1,6 @@
 package io.wildos.link
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -15,12 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -28,22 +18,24 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Wild OS Mobile's colours (wild-ui Theme.qml), with the Glacier accent. */
 class Palette(
     val ground: Color, val card: Color, val control: Color, val ink: Color, val muted: Color,
-    val accent: Color, val accentText: Color, val track: Color, val line: Color,
+    val accent: Color, val accentText: Color, val soft: Color, val track: Color,
+    val good: Color, val off: Color, val warn: Color, val danger: Color,
 )
 
 private val Dark = Palette(
-    Color(0xff0f1115), Color(0xff1a1d23), Color(0x14ffffff), Color(0xffeef0f4), Color(0xffa4a9b4),
-    Color(0xff8fb4ff), Color(0xffc1d6ff), Color(0xff2d3038), Color(0xff2d3038),
+    Color(0xff0f1115), Color(0xff1a1d23), Color(0xff24272d), Color(0xffffffff), Color(0xffa4a9b4),
+    Color(0xff8fb4ff), Color(0xff8fb4ff), Color(0x248fb4ff), Color(0xff2d3038),
+    Color(0xff2fbf62), Color(0x4dffffff), Color(0xffffcf7a), Color(0xffff8b84),
 )
 private val Light = Palette(
-    Color(0xfff3f4f7), Color(0xffffffff), Color(0x0f0f1115), Color(0xff14161b), Color(0xff585e6a),
-    Color(0xff8fb4ff), Color(0xff2d5cb8), Color(0xffbfc4cc), Color(0xffd5d8de),
+    Color(0xfff3f4f7), Color(0xffffffff), Color(0xffeceef2), Color(0xff14161b), Color(0xff585e6a),
+    Color(0xff8fb4ff), Color(0xff2d5cb8), Color(0x388fb4ff), Color(0xffbfc4cc),
+    Color(0xff1f9d4d), Color(0x4d0f1115), Color(0xff8a5a00), Color(0xffb3261e),
 )
 private val Current = staticCompositionLocalOf { Dark }
 val AccentInk = Color(0xff0f1530)
@@ -57,8 +49,12 @@ object Wild {
     val muted @Composable @ReadOnlyComposable get() = now.muted
     val accent @Composable @ReadOnlyComposable get() = now.accent
     val accentText @Composable @ReadOnlyComposable get() = now.accentText
+    val soft @Composable @ReadOnlyComposable get() = now.soft
     val track @Composable @ReadOnlyComposable get() = now.track
-    val line @Composable @ReadOnlyComposable get() = now.line
+    val good @Composable @ReadOnlyComposable get() = now.good
+    val off @Composable @ReadOnlyComposable get() = now.off
+    val warn @Composable @ReadOnlyComposable get() = now.warn
+    val danger @Composable @ReadOnlyComposable get() = now.danger
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -86,15 +82,3 @@ fun Words(text: String, size: Int = 16, weight: Int = 400, modifier: Modifier = 
 
 fun wordStyle(size: Int, weight: Int) =
     TextStyle(fontFamily = Albert, fontSize = size.sp, fontWeight = FontWeight(weight), lineHeight = (size * 1.35f).sp, fontFeatureSettings = "tnum")
-
-const val BUTTON_SIZE = 15
-const val BUTTON_WEIGHT = 480
-val BUTTON_SIDE = 10.dp
-
-@Composable
-fun WideButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true, press: () -> Unit) = Box(
-    modifier.clip(RoundedCornerShape(16.dp)).background(if (primary) Wild.accent else Wild.control)
-        .clickable(enabled, role = Role.Button, onClick = press).alpha(if (enabled) 1f else 0.4f)
-        .heightIn(min = 52.dp).padding(horizontal = BUTTON_SIDE, vertical = 12.dp),
-    Alignment.Center,
-) { Words(text, BUTTON_SIZE, BUTTON_WEIGHT, color = if (primary) AccentInk else Wild.ink, align = TextAlign.Center) }

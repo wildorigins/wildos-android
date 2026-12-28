@@ -25,7 +25,7 @@ What works:
 - Send files, links and text either way. New photos can go to the PC's Pictures, and the PC's Files can open the phone's storage. Both start switched off.
 - Play, pause and skip what is playing on the PC.
 - Ring one from the other.
-- Approve admin prompts on the PC with a fingerprint or PIN.
+- Approve admin prompts on the PC with a fingerprint or PIN. Android asks for it as you open the request, and shows where the sensor is on your phone.
 - Battery and signal on the PC.
 - A small picture of your home screen in the PC's Phone widget. It starts switched off, because Android only allows it through Accessibility. It is never taken of an app, the recent apps, your notifications or the lock screen, and not at all on a launcher where the app can't be sure.
 

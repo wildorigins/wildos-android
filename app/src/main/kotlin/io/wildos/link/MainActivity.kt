@@ -3,13 +3,14 @@ package io.wildos.link
 import android.Manifest
 import android.app.AppOpsManager
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
-import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -18,34 +19,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,16 +46,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -98,12 +83,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             WildTheme {
                 val pairing by Link.pairing.collectAsState()
-                Box(Modifier.fillMaxSize().background(Wild.ground).safeDrawingPadding(), Alignment.TopCenter) {
-                    Column(
-                        Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                        Arrangement.spacedBy(12.dp),
-                    ) { if (pairing == PairState.Idle) Home() else Linking(pairing) }
-                }
+                if (pairing == PairState.Idle) Screen { Home() } else Linking(pairing)
                 explain?.let { AccessDialog(it) }
                 if (blocked) BlockedDialog()
             }
@@ -179,137 +159,149 @@ class MainActivity : ComponentActivity() {
         val pcs by Link.pcs.collectAsState()
         var chosen by rememberSaveable { mutableStateOf("") }
         val pc = pcs.firstOrNull { it.device.id == chosen } ?: pcs.firstOrNull()
-        Row(Modifier.padding(top = 20.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Row(Modifier.padding(4.dp, 14.dp, 4.dp, 18.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Image(painterResource(R.drawable.brand), null, Modifier.size(32.dp))
-            Words(stringResource(R.string.app_name), 26, 550, Modifier.weight(1f, fill = false).semantics { heading() })
-            Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Wild.control).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                Words(stringResource(R.string.alpha), 13, 480, color = Wild.accentText)
-            }
+            Words(stringResource(R.string.app_name), 26, 550, Modifier.semantics { heading() })
         }
         if (pc == null) {
             Card {
-                Words(stringResource(R.string.link_title), 20, 550)
+                Badge(Icons.pc, 52)
+                Words(stringResource(R.string.link_title), 22, 550)
                 Words(stringResource(R.string.link_text), 15, color = Wild.muted)
-                Spacer(Modifier.height(4.dp))
                 WideButton(stringResource(R.string.link_a_pc), Modifier.fillMaxWidth(), primary = true, press = ::startLinking)
             }
             About()
             Spacer(Modifier.height(24.dp))
             return
         }
-        if (pcs.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (pcs.size > 1) Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
             pcs.forEach { WideButton(it.device.name, Modifier.weight(1f), primary = it == pc) { chosen = it.device.id } }
         }
-        PcCard(pc)
-        val players by PcMedia.players.collectAsState()
-        if (pc.reachable) players[pc.device.id].orEmpty().filter { it.title.isNotEmpty() }.forEach { Playing(it, pc.device.name) }
         // Read so a visit to Android's settings redraws the switches.
         val seen = visit
-        Group(R.string.group_everyday) {
-            Feature(pc, seen, R.string.notifications, R.string.notifications_text, "notifications") { explain = listener }
-            Feature(pc, seen, R.string.texts, R.string.texts_text, "sms") { askFor(*Link.TEXT_PERMISSIONS, Manifest.permission.READ_CONTACTS) }
-            Feature(pc, seen, R.string.calls, R.string.calls_text, "telephony") { askFor(*Link.CALL_PERMISSIONS, Manifest.permission.READ_CONTACTS) }
-            Feature(pc, seen, R.string.clipboard, R.string.clipboard_text, "clipboard") {}
-            Feature(pc, seen, R.string.files, R.string.files_text, "share") {}
+        PcCard(pc, seen)
+        val players by PcMedia.players.collectAsState()
+        if (pc.reachable) players[pc.device.id].orEmpty().filter { it.title.isNotEmpty() }.forEach { Playing(it, pc.device.name) }
+        val name = pc.device.name
+        Group(stringResource(R.string.group_everyday, name)) {
+            Feature(pc, seen, Icons.message, R.string.notifications, R.string.notifications_text, "notifications") { explain = listener }
+            Feature(pc, seen, Icons.bubble, R.string.texts, R.string.texts_text, "sms") { askFor(*Link.TEXT_PERMISSIONS, Manifest.permission.READ_CONTACTS) }
+            Feature(pc, seen, Icons.call, R.string.calls, R.string.calls_text, "telephony") { askFor(*Link.CALL_PERMISSIONS, Manifest.permission.READ_CONTACTS) }
+            Feature(pc, seen, Icons.clipboard, R.string.clipboard, R.string.clipboard_text, "clipboard") {}
+            Feature(pc, seen, Icons.download, R.string.files, R.string.files_text, "share") {}
             if ("share" !in pc.device.off) {
-                Local(seen, R.string.browse, R.string.browse_text, Link.BROWSE)
-                Local(seen, R.string.photos, R.string.photos_text, Link.PHOTOS)
+                Local(seen, Icons.grid, R.string.browse, R.string.browse_text, Link.BROWSE)
+                Local(seen, Icons.photo, R.string.photos, R.string.photos_text, Link.PHOTOS)
             }
-            Feature(pc, seen, R.string.media, R.string.media_text, "mpris") {}
-            Feature(pc, seen, R.string.ring, R.string.ring_text, "findmyphone") {}
-            Feature(pc, seen, R.string.screen, R.string.screen_text, HomePicture.FEATURE) { explain = homePicture }
+            Feature(pc, seen, Icons.play, R.string.media, R.string.media_text, "mpris") {}
+            Feature(pc, seen, Icons.find, R.string.ring, R.string.ring_text, "findmyphone") {}
+            Feature(pc, seen, Icons.phone, R.string.screen, R.string.screen_text, HomePicture.FEATURE) { explain = homePicture }
         }
-        Group(R.string.group_security) {
-            Feature(pc, seen, R.string.approve, R.string.approve_text, "approve") {
+        Group(stringResource(R.string.group_security)) {
+            Feature(pc, seen, Icons.fingerprint, R.string.approve, R.string.approve_text, "approve") {
                 Toast.makeText(this@MainActivity, R.string.approve_needs_lock, Toast.LENGTH_LONG).show()
             }
         }
-        val unrestricted = remember(seen) { getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) }
-        if (!unrestricted) Group(R.string.group_phone) {
-            Tappable(R.string.battery_title, R.string.battery_text, ::appInfo)
-        }
+        Words(stringResource(R.string.approve_also), 13, color = Wild.muted, modifier = Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp))
         var unlinking by remember { mutableStateOf(false) }
-        WideButton(stringResource(R.string.link_another), Modifier.fillMaxWidth(), press = ::startLinking)
-        WideButton(stringResource(R.string.unpair, pc.device.name), Modifier.fillMaxWidth()) { unlinking = true }
+        Group(stringResource(R.string.group_phone)) {
+            val free = remember(seen) { getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) }
+            Line(
+                Icons.battery, stringResource(R.string.battery_title), stringResource(if (free) R.string.battery_free else R.string.battery_held),
+                tint = if (free) Wild.ink else Wild.warn, press = ::appInfo,
+            ) {
+                if (free) Words(stringResource(R.string.battery_unrestricted), 14, color = Wild.muted)
+                else Box(Modifier.clip(RoundedCornerShape(10.dp)).background(Wild.accent).padding(14.dp, 8.dp)) {
+                    Words(stringResource(R.string.battery_fix), 14, 550, color = AccentInk)
+                }
+            }
+            Line(Icons.plus, stringResource(R.string.link_another), press = ::startLinking)
+            Line(Icons.unlink, stringResource(R.string.unpair, name), tint = Wild.danger, ink = Wild.danger, press = { unlinking = true })
+        }
         About()
         Spacer(Modifier.height(24.dp))
         if (unlinking) Question(
-            stringResource(R.string.unpair_title, pc.device.name), stringResource(R.string.unpair_text), stringResource(R.string.unlink),
+            stringResource(R.string.unpair_title, name), stringResource(R.string.unpair_text), stringResource(R.string.unlink),
             { unlinking = false },
         ) { unlinking = false; Link.unpair(pc.device.id) }
     }
 
     @Composable
-    private fun ColumnScope.About() = Group(R.string.group_about) {
-        val version = remember { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
-        Column(Modifier.padding(18.dp, 12.dp)) {
-            Words(stringResource(R.string.version, version), 16, 480)
-            Words(stringResource(R.string.alpha_text), 14, color = Wild.muted)
-        }
-        Tappable(R.string.new_versions, R.string.new_versions_text) { web("https://github.com/wildorigins/wildos-android/releases") }
-        Tappable(R.string.report, R.string.report_text) { web("https://github.com/wildorigins/wildos-android/issues") }
+    private fun About() = Group(stringResource(R.string.group_about)) {
+        val version = remember { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty().replace('-', ' ') }
+        Line(Icons.info, stringResource(R.string.version, version), stringResource(R.string.alpha_text))
+        Line(Icons.again, stringResource(R.string.new_versions), stringResource(R.string.new_versions_text), press = { web("https://github.com/wildorigins/wildos-android/releases") })
+        Line(Icons.bug, stringResource(R.string.report), stringResource(R.string.report_text), press = { web("https://github.com/wildorigins/wildos-android/issues") })
     }
 
     private fun web(address: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
 
-    @Composable
-    private fun PcCard(pc: Pc) = Card {
-        Words(pc.device.name, 20, 550)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(if (pc.reachable) Wild.accent else Wild.muted))
-            Words(
-                when {
-                    pc.reachable -> stringResource(R.string.status_connected)
-                    pc.device.lastSeen == 0L -> stringResource(R.string.status_never)
-                    else -> stringResource(R.string.status_seen, DateUtils.getRelativeTimeSpanString(pc.device.lastSeen).toString().replaceFirstChar { it.lowercase() })
-                },
-                15, color = Wild.muted,
-            )
-        }
-        if (!pc.reachable) Words(stringResource(R.string.not_connected_hint), 14, color = Wild.muted)
-        if (pc.reachable) {
-            fun can(feature: String) = feature in pc.offers && feature !in pc.device.off
-            Buttons(
-                Press(R.string.send_files, can("share")) {
-                    sendTo = pc.device.id
-                    pick.launch(arrayOf("*/*"))
-                },
-                Press(R.string.send_clipboard, can("clipboard")) {
-                    Toast.makeText(this@MainActivity, Clip.send(this@MainActivity), Toast.LENGTH_SHORT).show()
-                },
-                Press(R.string.ring_pc, can("findmyphone")) {
-                    Thread { Link.engine?.send(pc.device.id, "kdeconnect.findmyphone.request") }.start()
-                },
-            )
-        }
+    /** Not said of a phone on a cable alone. */
+    @Suppress("DEPRECATION")
+    private fun onWifi() = getSystemService(ConnectivityManager::class.java).run {
+        allNetworks.any { getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
     }
 
     @Composable
-    private fun Playing(player: Player, pc: String) = Card {
-        Words(stringResource(R.string.playing_on, pc), 13, color = Wild.muted)
-        Words(player.title, 17, 550, lines = 2)
-        if (player.artist.isNotEmpty()) Words(player.artist, 15, color = Wild.muted, lines = 1)
-        Buttons(
-            Press(R.string.previous, player.canPrevious) { PcMedia.press(player, "Previous") },
-            Press(if (player.playing) R.string.pause else R.string.play, primary = true) { PcMedia.press(player, "PlayPause") },
-            Press(R.string.next, player.canNext) { PcMedia.press(player, "Next") },
+    private fun PcCard(pc: Pc, visit: Int) = Card {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Badge(if (pc.reachable) Icons.pc else null, 52)
+            Column {
+                Words(pc.device.name, 22, 550)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(if (pc.reachable) Wild.good else Wild.off))
+                    val wifi = remember(pc.reachable, visit) { onWifi() }
+                    Words(
+                        stringResource(if (!pc.reachable) R.string.status_looking else if (wifi) R.string.status_wifi else R.string.status_connected),
+                        14, color = Wild.muted,
+                    )
+                }
+            }
+        }
+        if (!pc.reachable) Words(stringResource(R.string.not_connected_hint), 14, color = Wild.muted)
+        fun can(feature: String) = pc.reachable && feature in pc.offers && feature !in pc.device.off
+        Tiles(
+            Press(Icons.folder, R.string.send_files, can("share")) {
+                sendTo = pc.device.id
+                pick.launch(arrayOf("*/*"))
+            },
+            Press(Icons.clipboard, R.string.clipboard, can("clipboard"), R.string.send_clipboard) {
+                Toast.makeText(this@MainActivity, Clip.send(this@MainActivity), Toast.LENGTH_SHORT).show()
+            },
+            Press(Icons.bell, R.string.ring_pc, can("findmyphone")) {
+                Thread { Link.engine?.send(pc.device.id, "kdeconnect.findmyphone.request") }.start()
+            },
+        )
+    }
+
+    @Composable
+    private fun Playing(player: Player, pc: String) = Card(Modifier.padding(top = 12.dp)) {
+        Column {
+            Words(stringResource(R.string.playing_on, pc), 13, color = Wild.muted)
+            Words(player.title, 17, 550, lines = 2)
+            if (player.artist.isNotEmpty()) Words(player.artist, 14, color = Wild.muted, lines = 1)
+        }
+        Tiles(
+            Press(Icons.previous, R.string.previous, player.canPrevious) { PcMedia.press(player, "Previous") },
+            Press(if (player.playing) Icons.pause else Icons.play, if (player.playing) R.string.pause else R.string.play) { PcMedia.press(player, "PlayPause") },
+            Press(Icons.next, R.string.next, player.canNext) { PcMedia.press(player, "Next") },
         )
     }
 
     /** A switch the link carries. One that still needs Android's permission is off, and asks when turned on. */
     @Composable
-    private fun Feature(pc: Pc, visit: Int, title: Int, text: Int, feature: String, allow: () -> Unit) {
+    private fun Feature(pc: Pc, visit: Int, icon: ImageVector, title: Int, text: Int, feature: String, allow: () -> Unit) {
         val ready = remember(visit, feature) { Link.ready(feature) }
-        Toggle(title, text, ready && feature !in pc.device.off) { on ->
+        Toggle(icon, title, text, ready && feature !in pc.device.off) { on ->
             Link.setFeature(pc.device.id, feature, on)
             if (on && !ready) allow()
         }
     }
 
     @Composable
-    private fun Local(visit: Int, title: Int, text: Int, key: String) {
+    private fun Local(visit: Int, icon: ImageVector, title: Int, text: Int, key: String) {
         var on by remember(visit) { mutableStateOf(Link.local(key)) }
-        Toggle(title, text, on) {
+        Toggle(icon, title, text, on) {
             Link.setLocal(key, it)
             on = Link.local(key)
             if (it && !on) open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, ownPage()))
@@ -374,45 +366,48 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun ColumnScope.Linking(state: PairState) {
+    private fun Linking(state: PairState) {
         BackHandler { Link.stopPairing() }
-        Spacer(Modifier.height(40.dp))
-        val middle = Modifier.fillMaxWidth()
         when (state) {
-            PairState.Looking, PairState.Connecting -> Looking(state == PairState.Connecting)
-            is PairState.Code -> {
-                Words(state.name, 24, 550, middle, align = TextAlign.Center)
-                Words(state.code, 46, 300, middle.padding(vertical = 20.dp), align = TextAlign.Center)
-                Words(stringResource(if (state.confirmed) R.string.pair_waiting else R.string.pair_same_code), 16, modifier = middle, color = Wild.muted, align = TextAlign.Center)
-                Spacer(Modifier.height(12.dp))
-                WideButton(stringResource(R.string.pair_match), middle, primary = true, enabled = !state.confirmed, press = Link::confirmPairing)
-                WideButton(stringResource(R.string.cancel), middle, press = Link::stopPairing)
+            PairState.Looking, PairState.Connecting -> Screen { Looking(state == PairState.Connecting) }
+            is PairState.Code -> Page(
+                middle = {
+                    Badge(Icons.pc, 64)
+                    Words(state.name, 16, color = Wild.muted)
+                    Words(state.code, 44, 300)
+                    Words(stringResource(if (state.confirmed) R.string.pair_waiting else R.string.pair_same_code), 15, color = Wild.muted, align = TextAlign.Center)
+                },
+            ) {
+                WideButton(stringResource(R.string.pair_match), Modifier.fillMaxWidth(), primary = true, enabled = !state.confirmed, press = Link::confirmPairing)
+                WideButton(stringResource(if (state.confirmed) R.string.cancel else R.string.pair_differs), Modifier.fillMaxWidth(), press = Link::stopPairing)
             }
-            is PairState.Failed -> {
-                Words(stringResource(R.string.pair_failed), 24, 550, middle, align = TextAlign.Center)
-                Words(
-                    stringResource(
-                        when (state.reason) {
-                            "refused" -> R.string.pair_why_refused
-                            "unreachable" -> R.string.pair_why_unreachable
-                            "mismatch" -> R.string.pair_why_mismatch
-                            "timeout" -> R.string.pair_why_timeout
-                            else -> R.string.pair_why_other
-                        },
-                    ),
-                    16, modifier = middle, color = Wild.muted, align = TextAlign.Center,
-                )
-                Spacer(Modifier.height(12.dp))
-                WideButton(stringResource(R.string.try_again), middle, primary = true, press = ::startLinking)
-                WideButton(stringResource(R.string.close), middle, press = Link::stopPairing)
+            is PairState.Failed -> Page(
+                middle = {
+                    Badge(Icons.unlink, 64)
+                    Words(stringResource(R.string.pair_failed), 26, 550, align = TextAlign.Center)
+                    Words(
+                        stringResource(
+                            when (state.reason) {
+                                "refused" -> R.string.pair_why_refused
+                                "unreachable" -> R.string.pair_why_unreachable
+                                "mismatch" -> R.string.pair_why_mismatch
+                                "timeout" -> R.string.pair_why_timeout
+                                else -> R.string.pair_why_other
+                            },
+                        ),
+                        15, color = Wild.muted, align = TextAlign.Center,
+                    )
+                },
+            ) {
+                WideButton(stringResource(R.string.try_again), Modifier.fillMaxWidth(), primary = true, press = ::startLinking)
+                WideButton(stringResource(R.string.close), Modifier.fillMaxWidth(), press = Link::stopPairing)
             }
             PairState.Idle -> {}
         }
     }
 
     @Composable
-    private fun ColumnScope.Looking(connecting: Boolean) {
-        val middle = Modifier.fillMaxWidth()
+    private fun Looking(connecting: Boolean) {
         val found by Link.nearby.collectAsState()
         var quiet by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
@@ -424,96 +419,36 @@ class MainActivity : ComponentActivity() {
                 Link.engine?.findNearby(120)
             }
         }
-        Words(stringResource(if (connecting) R.string.pair_connecting else R.string.pair_looking), 24, 550, middle, align = TextAlign.Center)
-        Words(stringResource(R.string.pair_how), 16, modifier = middle, color = Wild.muted, align = TextAlign.Center)
-        if (connecting || found.isEmpty()) Box(middle.padding(20.dp), Alignment.Center) { CircularProgressIndicator(color = Wild.accent, strokeWidth = 3.dp) }
+        SmallBrand()
+        Words(stringResource(R.string.pair_title), 28, 550, Modifier.padding(4.dp, 36.dp, 4.dp, 8.dp).semantics { heading() })
+        Words(stringResource(R.string.pair_how), 15, modifier = Modifier.padding(4.dp, 0.dp, 4.dp, 22.dp), color = Wild.muted)
+        Row(Modifier.padding(4.dp, 0.dp, 4.dp, 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Orbit(18)
+            Words(stringResource(if (connecting) R.string.pair_connecting else R.string.pair_looking), 14, 550, color = Wild.muted)
+        }
         if (connecting) return
-        if (found.isNotEmpty()) Slab {
+        Rows {
             found.sortedByDescending { it.pairing }.forEach { pc ->
-                Column(Modifier.fillMaxWidth().clickable(pc.pairing, role = Role.Button) { Link.pair(pc.address) }.padding(18.dp, 14.dp)) {
-                    Words(pc.name, 17, 480, color = if (pc.pairing) Wild.ink else Wild.muted)
-                    Words(stringResource(if (pc.pairing) R.string.pair_ready else R.string.pair_not_open), 14, color = if (pc.pairing) Wild.accentText else Wild.muted)
-                }
+                Line(
+                    Icons.pc, pc.name, stringResource(if (pc.pairing) R.string.pair_ready else R.string.pair_not_open),
+                    tint = if (pc.pairing) Wild.ink else Wild.muted, ink = if (pc.pairing) Wild.ink else Wild.muted,
+                    press = if (pc.pairing) ({ Link.pair(pc.address) }) else null,
+                )
             }
         }
-        if (quiet && found.none { it.pairing }) {
-            Words(stringResource(R.string.pair_quiet), 15, modifier = middle, color = Wild.muted, align = TextAlign.Center)
+        if (quiet && found.none { it.pairing }) Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
+            Words(stringResource(R.string.pair_quiet), 14, modifier = Modifier.padding(horizontal = 4.dp), color = Wild.muted)
             var address by rememberSaveable { mutableStateOf("") }
             val go = { if (address.isNotBlank()) Link.pair(address.trim()) }
             OutlinedTextField(
-                address, { address = it.take(64) }, middle, singleLine = true, label = { Words(stringResource(R.string.pair_address), 14, color = Wild.muted) },
+                address, { address = it.take(64) }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
+                label = { Words(stringResource(R.string.pair_address), 14, color = Wild.muted) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }),
             )
-            WideButton(stringResource(R.string.pair_by_address), middle, enabled = address.isNotBlank(), press = go)
+            WideButton(stringResource(R.string.pair_by_address), Modifier.fillMaxWidth(), enabled = address.isNotBlank(), press = go)
         }
-        WideButton(stringResource(R.string.cancel), middle, press = Link::stopPairing)
+        Spacer(Modifier.height(16.dp))
+        WideButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), press = Link::stopPairing)
+        Spacer(Modifier.height(24.dp))
     }
 }
-
-// Pieces
-
-private class Press(val text: Int, val enabled: Boolean = true, val primary: Boolean = false, val press: () -> Unit)
-
-/** Buttons side by side, or one under the other when a word would not fit its button whole. */
-@Composable
-private fun Buttons(vararg presses: Press) = BoxWithConstraints(Modifier.padding(top = 6.dp)) {
-    val measurer = rememberTextMeasurer()
-    val words = presses.map { stringResource(it.text) }
-    val style = wordStyle(BUTTON_SIZE, BUTTON_WEIGHT)
-    val density = LocalDensity.current
-    val gaps = 8.dp * (presses.size - 1)
-    val room = with(density) { ((maxWidth - gaps) / presses.size - BUTTON_SIDE * 2).toPx() }
-    val fits = words.all { text -> text.split(' ').all { measurer.measure(it, style, maxLines = 1).size.width <= room } }
-    if (fits) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-        presses.forEachIndexed { i, it -> WideButton(words[i], Modifier.weight(1f).fillMaxHeight(), it.primary, it.enabled, it.press) }
-    } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        presses.forEachIndexed { i, it -> WideButton(words[i], Modifier.fillMaxWidth(), it.primary, it.enabled, it.press) }
-    }
-}
-
-@Composable
-private fun Slab(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Wild.card), content = content)
-
-@Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Wild.card).padding(18.dp), Arrangement.spacedBy(6.dp), content = content)
-
-@Composable
-private fun Group(title: Int, content: @Composable ColumnScope.() -> Unit) {
-    Words(stringResource(title), 15, 550, Modifier.padding(start = 4.dp, top = 12.dp).semantics { heading() }, Wild.muted)
-    Slab(content)
-}
-
-@Composable
-private fun Toggle(title: Int, text: Int, on: Boolean, change: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = change).padding(18.dp, 12.dp),
-    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
-) {
-    Column(Modifier.weight(1f)) {
-        Words(stringResource(title), 16, 480)
-        Words(stringResource(text), 14, color = Wild.muted)
-    }
-    Switch(
-        on, null,
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = Wild.accent, checkedThumbColor = AccentInk, uncheckedTrackColor = Wild.track,
-            uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
-        ),
-    )
-}
-
-@Composable
-private fun Tappable(title: Int, text: Int, press: () -> Unit) =
-    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = press).padding(18.dp, 12.dp)) {
-        Words(stringResource(title), 16, 480)
-        Words(stringResource(text), 14, color = Wild.muted)
-    }
-
-@Composable
-private fun Question(title: String, text: String, yes: String, dismiss: () -> Unit, confirm: () -> Unit) = AlertDialog(
-    onDismissRequest = dismiss, containerColor = Wild.card,
-    title = { Words(title, 20, 550) }, text = { Words(text, 15, color = Wild.muted) },
-    confirmButton = { WideButton(yes, primary = true, press = confirm) },
-    dismissButton = { WideButton(stringResource(R.string.cancel), press = dismiss) },
-)
