@@ -39,7 +39,7 @@ Everything runs in Docker. The first time, build the image:
     docker build -t wildos-android tools
     tools/gradle.sh :app:assembleRelease
 
-The app is then in `app/build/outputs/apk/release`. Without a signing key it is signed with the debug key, which is fine for trying it and no good for handing out: Android refuses an update signed with a different key. For a real release pass `-PWILDOS_STORE_FILE`, `-PWILDOS_STORE_PASSWORD`, `-PWILDOS_KEY_ALIAS` and `-PWILDOS_KEY_PASSWORD`, and keep the key and a backup of it out of this repo.
+The app is then in `app/build/outputs/apk/release`. Without a signing key it is signed with the debug key, which is fine for trying it and no good for handing out: Android refuses an update signed with a different key. `tools/release.sh KEYSTORE ENVFILE OUT.apk` builds and signs a real release. Keep the key and a backup of it out of this repo.
 
 ## Test
 
