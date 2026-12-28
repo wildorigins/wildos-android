@@ -65,11 +65,6 @@
     <string name="cancel">Cancel</string>
     <string name="unlink">Unlink</string>
 
-    <string name="screen">Home screen on the PC</string>
-    <string name="screen_text">A small picture in the Phone widget</string>
-    <string name="screen_title">Allow accessibility access</string>
-    <string name="screen_how">Android only lets an app picture the home screen through Accessibility. On the next screen, find Wild OS Link under Downloaded apps or Installed apps, turn it on, then come back here. It takes no pictures of your apps, messages or lock screen.</string>
-    <string name="screen_service">Sends your linked PC a small picture of your home screen for its Phone widget. It takes no pictures of your apps, messages or lock screen.</string>
     <string name="listener_title">Allow notification access</string>
     <string name="listener_text">On the next screen, turn on Wild OS Link, then come back here.</string>
     <string name="blocked_title">Android is blocking this</string>

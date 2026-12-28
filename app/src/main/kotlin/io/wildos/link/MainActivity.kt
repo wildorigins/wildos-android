@@ -132,9 +132,6 @@ class MainActivity : ComponentActivity() {
                 .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, PhoneNotifications.component(this).flattenToString()),
         ) { PhoneNotifications.allowed(this) }
     }
-    private val homePicture by lazy {
-        Access(R.string.screen_title, R.string.screen_how, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) { HomePicture.allowed(this) }
-    }
 
     private fun visit(access: Access) {
         wanted = { visit(access) }
@@ -195,7 +192,6 @@ class MainActivity : ComponentActivity() {
             }
             Feature(pc, seen, Icons.play, R.string.media, R.string.media_text, "mpris") {}
             Feature(pc, seen, Icons.find, R.string.ring, R.string.ring_text, "findmyphone") {}
-            Feature(pc, seen, Icons.phone, R.string.screen, R.string.screen_text, HomePicture.FEATURE) { explain = homePicture }
         }
         Group(stringResource(R.string.group_security)) {
             Feature(pc, seen, Icons.fingerprint, R.string.approve, R.string.approve_text, "approve") {

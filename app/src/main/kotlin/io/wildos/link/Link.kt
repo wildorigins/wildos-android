@@ -155,7 +155,6 @@ object Link : LinkEvents, NetworkBinder {
 
     fun ready(feature: String): Boolean = when (feature) {
         "notifications" -> PhoneNotifications.allowed(context)
-        HomePicture.FEATURE -> HomePicture.allowed(context)
         "sms" -> granted(*TEXT_PERMISSIONS)
         "telephony" -> granted(*CALL_PERMISSIONS)
         "approve" -> context.getSystemService(KeyguardManager::class.java).isDeviceSecure
@@ -285,7 +284,6 @@ object Link : LinkEvents, NetworkBinder {
             packet.type == "wildos.call.control" -> Calls.control(packet)
             packet.type == "kdeconnect.findmyphone.request" -> Ring.start(nameOf(deviceId))
             packet.type == "kdeconnect.mpris" -> PcMedia.received(running, deviceId, packet)
-            packet.type == "wildos.screen.request" -> HomePicture.asked(deviceId)
             packet.type == "kdeconnect.battery.request" -> Status.connected(running, deviceId)
         }
     }
@@ -312,7 +310,7 @@ object Link : LinkEvents, NetworkBinder {
     const val TAG = "WildLink"
     const val BROWSE = "browse"
     const val PHOTOS = "photos"
-    val FEATURES = listOf("notifications", "sms", "telephony", "clipboard", "share", "findmyphone", "mpris", "battery", "approve", HomePicture.FEATURE)
+    val FEATURES = listOf("notifications", "sms", "telephony", "clipboard", "share", "findmyphone", "mpris", "battery", "approve")
     val TEXT_PERMISSIONS = arrayOf(android.Manifest.permission.RECEIVE_SMS, android.Manifest.permission.SEND_SMS)
     val CALL_PERMISSIONS = arrayOf(
         android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.ANSWER_PHONE_CALLS,
