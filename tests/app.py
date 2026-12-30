@@ -8,6 +8,7 @@ Pairs through the app's own screens, then checks each integration with the
 app out of sight. --keep leaves the PC and the pairing up afterwards.
 """
 import argparse
+import ast
 import concurrent.futures
 import json
 import os
@@ -192,6 +193,30 @@ if not check(until(lambda: find("Link your PC")), "it opens on Link your PC"):
     sys.exit(1)
 shot("1-start")
 
+# Already on the phone before there is a PC: a text, and a picture message as Android keeps one.
+adb("emu", "sms", "send", "447700900130", f"From before {RUN}")
+adb("root")
+adb("wait-for-device")
+sh("cmd phone cc set-value -p enabledMMS true")
+until(lambda: f"From before {RUN}" in sh("content query --uri content://sms/inbox --projection body"))
+found = re.search(r"thread_id=(\d+)", sh(f"content query --uri content://sms/inbox --projection thread_id --where \"body='From before {RUN}'\""))
+THREAD = found.group(1) if found else "1"
+
+
+def picture_message(words, date, read):
+    made = sh(f"content insert --uri content://mms --bind thread_id:i:{THREAD} --bind date:l:{date} --bind msg_box:i:1 --bind m_type:i:132 --bind read:i:{read}"
+              f" --bind ct_t:s:application/vnd.wap.multipart.related --bind tr_id:s:{words.replace(' ', '')}; content query --uri content://mms --projection _id --sort '_id DESC'")
+    id = re.search(r"_id=(\d+)", made).group(1)
+    sh(f"content insert --uri content://mms/{id}/addr --bind address:s:+447700900130 --bind type:i:137 --bind charset:i:106;"
+       f"content insert --uri content://mms/{id}/part --bind ct:s:text/plain --bind chset:i:106 --bind seq:i:0 --bind text:s:'{words}';"
+       f"content insert --uri content://mms/{id}/part --bind ct:s:image/png --bind name:s:view.png --bind seq:i:1")
+    part = re.search(r"_id=(\d+)", sh(f"content query --uri content://mms/part --projection _id --where \"mid={id} AND ct='image/png'\"")).group(1)
+    sh(f"screencap -p /data/local/tmp/view.png; content write --uri content://mms/part/{part} < /data/local/tmp/view.png")
+    return id
+
+
+picture_message(f"An old picture {RUN}", int(time.time()) - 60, 1)
+
 link("Pair", "network")
 tap("^Link a PC$")
 until(lambda: find("Looking on this network"))
@@ -236,7 +261,7 @@ sh("input keyevent HOME")
 
 
 def notifications():
-    sh(f"cmd notification post -S messaging --conversation Ana --message 'Ana:Dinner at eight {RUN}?' chat1 hello")
+    sh(f"su 2000 cmd notification post -S messaging --conversation Ana --message 'Ana:Dinner at eight {RUN}?' chat1 hello")
     check(until(lambda: noticed(f"Dinner at eight {RUN}?")), "a notification shows on the PC")
     key = until(lambda: heard(r"kdeconnect.notification'.*?\"id\":\"([^\"]*chat1[^\"]*)\""))
     if key:
@@ -250,18 +275,99 @@ def texts():
     adb("emu", "sms", "send", "447700900124", "Your login code is 482913")
     check(until(lambda: heard(r'482913.*"sensitive":true')), "a one-time code is marked, so the PC hides it")
     if args.daemon:
-        code = until(lambda: notice("Verification code", "copy"))
+        code = until(lambda: notice("447700900124", "copy"))
         if check(code, "the PC offers Copy code"):
             push(code["id"], "copy")
             check(until(lambda: '{"clipboard": "482913"}' in pc("cat /tmp/fakes.log")), "and it copies the code alone")
-    sh(f"cmd notification post -S bigtext -t 'Bank {RUN}' code1 'Your security code is 771204'")
+        check(not noticed("Sensitive notification content hidden"), "the phone's own messages app does not say it again")
+    sh(f"su 2000 cmd notification post -S bigtext -t 'Bank {RUN}' code1 'Your security code is 771204'")
     if args.daemon:
         code = until(lambda: notice("Verification code", "wildos:copy"))
         if check(code, "a code in another app's notification has Copy code too"):
+            time.sleep(1)
             push(code["id"], "wildos:copy")
             check(until(lambda: '{"clipboard": "771204"}' in pc("cat /tmp/fakes.log")), "and it copies that code")
     tell("kdeconnect.sms.request", sendSms=True, addresses=[{"address": "447700900123"}], messageBody=f"See you soon {RUN}")
     check(until(lambda: f"See you soon {RUN}" in sh("content query --uri content://sms/sent --projection body")), "a reply from the PC is sent as a text")
+
+
+def messages(method, *a):
+    """What Messages on the PC asks of the daemon."""
+    return pc("gdbus call --session --dest org.wildos.Link --object-path /org/wildos/Link/Messages --method org.wildos.Link.Messages."
+             + method + " " + " ".join(shlex.quote(str(x)) for x in a))
+
+
+def told_json(method, *a):
+    try:
+        return json.loads(ast.literal_eval(messages(method, *a).strip())[0])
+    except (ValueError, SyntaxError, IndexError):
+        return []
+
+
+def thread(id):
+    got = told_json("Thread", id, 0, 50)
+    return got.get("messages", []) if isinstance(got, dict) else got
+
+
+def conversation(number):
+    return next((c for c in told_json("Conversations") if [n[-10:] for n in c["numbers"]] == [number[-10:]]), None)
+
+
+def history():
+    old = until(lambda: conversation("447700900130"), 15)
+    if not check(old, "Messages on the PC has a conversation from before they were linked"):
+        return
+    seen = until(lambda: [m for m in thread(old["id"]) if m["text"] == f"An old picture {RUN}"], 10)
+    check([m for m in thread(old["id"]) if m["text"] == f"From before {RUN}"], "with the texts in it")
+    if check(seen and seen[0]["parts"] and len(seen[0]["parts"][0]["thumbnail"]) > 500, "and a picture, with a small copy to show at once"):
+        whole = messages("Attachment", old["id"], seen[0]["id"], seen[0]["parts"][0]["id"])
+        check("0x89, 0x50, 0x4e, 0x47" in whole[:80] and len(whole) > 20000, "whose full size comes when it is opened")
+
+    picture_message(f"A new picture {RUN}", int(time.time()), 0)
+    check(until(lambda: noticed(f"A new picture {RUN}"), 12), "a picture message coming in shows on the PC")
+
+    # Sent from the PC, and what became of it.
+    id = ast.literal_eval(messages("StartConversation", device, "+447700900131", "").strip())[0]
+    said = f"Sent once {RUN}"
+    messages("Send", id, said, "[]")
+    check(until(lambda: [m for m in thread(id) if m["text"] == said and m["state"] == "sent"], 15), "a text from the PC is sent, and the PC hears so")
+    time.sleep(2)
+    check(len([m for m in thread(id) if m["text"] == said]) == 1, "and is there once, though the phone lists it too")
+    long = f"Long {RUN} " + "words and more words " * 20
+    messages("Send", id, long.strip(), "[]")
+    check(until(lambda: [m for m in thread(id) if m["text"] == long.strip() and m["state"] == "sent"], 15), "so is one that takes several")
+    body = {"sendSms": True, "id": f"pc-twice-{RUN}", "addresses": [{"address": "447700900132"}], "messageBody": f"Asked twice {RUN}"}
+    tell("kdeconnect.sms.request", **body)
+    tell("kdeconnect.sms.request", **body)
+    until(lambda: f"Asked twice {RUN}" in sh("content query --uri content://sms --projection body"))
+    time.sleep(2)
+    check(sh("content query --uri content://sms --projection body").count(f"Asked twice {RUN}") == 1, "one asked for twice goes out once")
+
+    # There is no network behind the emulator to take a picture, but Android
+    # reads what it is given to send, and keeps it. See picture_sent.
+    pc("python3 -c \"import os,struct,zlib;w=h=1200;d=b''.join(b'\\0'+os.urandom(w*3) for _ in range(h));c=lambda t,b:struct.pack('>I',len(b))+t+b+struct.pack('>I',zlib.crc32(t+b));open('/tmp/h/big.png','wb').write(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(d))+c(b'IEND',b''))\"")
+    messages("Send", id, f"Look é {RUN}", "['/tmp/h/big.png']")
+    pictured.append(id)
+
+    # Read on the phone.
+    unread = conversation("447700900130")
+    sh("content update --uri content://mms --bind read:i:1 --where 'read=0'; content update --uri content://sms --bind read:i:1 --where 'read=0'")
+    check(unread and until(lambda: conversation("447700900130")["unread"] == 0), "read on the phone is read on the PC")
+
+
+pictured = []
+
+
+def picture_sent():
+    # Android tries for minutes before it gives up, and only then lists it.
+    id = pictured[0]
+    kept = until(lambda: re.search(r"mid=(\d+)", sh(f"content query --uri content://mms/part --projection mid --where \"text LIKE 'Look%{RUN}'\"")), 280)
+    if check(kept, "Android takes a picture message from the PC"):
+        parts = sh(f"content query --uri content://mms/part --projection ct:text --where mid={kept.group(1)}")
+        check("image/jpeg" in parts and "application/smil" in parts and f"Look é {RUN}" in parts, "and reads the words and the picture in it, made to fit")
+        to = sh(f"content query --uri content://mms/{kept.group(1)}/addr --projection address:type")
+        check("+447700900131" in to, "and who it is for")
+    check(until(lambda: [m for m in thread(id) if m["text"] == f"Look é {RUN}" and m["state"] == "failed"], 20), "the PC hears that the network did not take it")
 
 
 def calls():
@@ -306,7 +412,7 @@ def files():
 
 # None of these touch the screen or each other.
 with concurrent.futures.ThreadPoolExecutor() as pool:
-    for done in [pool.submit(f) for f in (notifications, texts, calls, files)]:
+    for done in [pool.submit(f) for f in (notifications, texts, calls, files, *([history] if args.daemon else []))]:
         done.result()
 
 tell("wildos.files.browse", path="/")
@@ -373,6 +479,8 @@ sh("input keyevent HOME")
 picture = until(lambda: heard(PICTURE))
 check(picture, "the home screen's picture goes to the PC")
 check(not early, "and none of the notifications, an app or the recent apps")
+if pictured:
+    picture_sent()
 crashes = sh(f"logcat -d -b crash")
 check(APP not in crashes, "nothing crashed" + ("" if APP not in crashes else "\n" + crashes[-1500:]))
 if not args.keep:

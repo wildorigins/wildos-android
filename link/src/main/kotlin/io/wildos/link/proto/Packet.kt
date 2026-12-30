@@ -69,6 +69,7 @@ fun featureOf(type: String): String? = FEATURES.firstOrNull { type.startsWith(it
 private val FEATURES = listOf(
     "kdeconnect.notification" to "notifications",
     "kdeconnect.sms" to "sms",
+    "wildos.sms." to "sms",
     "kdeconnect.telephony" to "telephony",
     "wildos.call." to "telephony",
     "kdeconnect.connectivity_report" to "telephony",

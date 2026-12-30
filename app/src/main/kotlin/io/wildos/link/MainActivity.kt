@@ -185,7 +185,16 @@ class MainActivity : ComponentActivity() {
         val name = pc.device.name
         Group(stringResource(R.string.group_everyday, name)) {
             Feature(pc, seen, Icons.message, R.string.notifications, R.string.notifications_text, "notifications") { explain = listener }
-            Feature(pc, seen, Icons.bubble, R.string.texts, R.string.texts_text, "sms") { askFor(*Link.TEXT_PERMISSIONS, Manifest.permission.READ_CONTACTS) }
+            if (Link.prefs.getBoolean(PhoneNotifications.CODES_HIDDEN, false) && "notifications" !in pc.device.off) {
+                Line(Icons.info, stringResource(R.string.codes_hidden), stringResource(R.string.codes_hidden_text), press = { open(Intent("android.settings.NOTIFICATION_SETTINGS")) })
+            }
+            Feature(pc, seen, Icons.bubble, R.string.texts, R.string.texts_text, "sms") { askFor(*Link.TEXT_PERMISSIONS, Link.READ_TEXTS, Manifest.permission.READ_CONTACTS) }
+            // Turned on before the PC had Messages, or allowed only in part.
+            if ("sms" !in pc.device.off && Link.ready("sms") && !Link.granted(Link.READ_TEXTS)) {
+                Line(Icons.bubble, stringResource(R.string.earlier_texts), stringResource(R.string.earlier_texts_text), press = { askFor(Link.READ_TEXTS, Manifest.permission.READ_CONTACTS) }) {
+                    Words(stringResource(R.string.allow), 14, 550, color = Wild.accent)
+                }
+            }
             Feature(pc, seen, Icons.call, R.string.calls, R.string.calls_text, "telephony") { askFor(*Link.CALL_PERMISSIONS, Manifest.permission.READ_CONTACTS) }
             Feature(pc, seen, Icons.clipboard, R.string.clipboard, R.string.clipboard_text, "clipboard") {}
             Feature(pc, seen, Icons.download, R.string.files, R.string.files_text, "share") {}

@@ -176,7 +176,7 @@ object Link : LinkEvents, NetworkBinder {
 
     /** Permissions may have changed while the app was away. */
     fun recheck() {
-        Thread { engine?.featuresChanged(); refresh() }.start()
+        Thread { engine?.featuresChanged(); Texts.recheck(); refresh() }.start()
     }
 
     fun setFeature(pc: String, feature: String, on: Boolean) {
@@ -260,6 +260,7 @@ object Link : LinkEvents, NetworkBinder {
         val running = engine ?: return
         Status.connected(running, deviceId)
         Calls.connected(running, deviceId)
+        Texts.connected(running, deviceId)
         PcMedia.connected(running, deviceId)
         PhoneNotifications.connected(deviceId)
         Photos.sendNew()
@@ -269,6 +270,7 @@ object Link : LinkEvents, NetworkBinder {
         PhoneNotifications.forget(deviceId)
         PcMedia.forget(deviceId)
         Photos.forget(deviceId)
+        Texts.forget(deviceId)
         main.post(::wake)
     }
 
@@ -281,7 +283,7 @@ object Link : LinkEvents, NetworkBinder {
             packet.type.startsWith("kdeconnect.clipboard") -> Clip.received(deviceId, packet)
             packet.type == "kdeconnect.share.request" -> Incoming.received(running, deviceId, packet)
             packet.type.startsWith("wildos.files.") -> Browse.received(running, deviceId, packet)
-            packet.type == "kdeconnect.sms.request" -> Texts.send(packet)
+            packet.type.startsWith("kdeconnect.sms.") || packet.type.startsWith("wildos.sms.") -> Texts.received(running, deviceId, packet)
             packet.type == "wildos.call.control" -> Calls.control(packet)
             packet.type == "kdeconnect.findmyphone.request" -> Ring.start(nameOf(deviceId))
             packet.type == "kdeconnect.mpris" -> PcMedia.received(running, deviceId, packet)
@@ -314,6 +316,7 @@ object Link : LinkEvents, NetworkBinder {
     const val PHOTOS = "photos"
     val FEATURES = listOf("notifications", "sms", "telephony", "clipboard", "share", "findmyphone", "mpris", "battery", "approve", HomePicture.FEATURE)
     val TEXT_PERMISSIONS = arrayOf(android.Manifest.permission.RECEIVE_SMS, android.Manifest.permission.SEND_SMS)
+    const val READ_TEXTS = android.Manifest.permission.READ_SMS
     val CALL_PERMISSIONS = arrayOf(
         android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.ANSWER_PHONE_CALLS,
     )

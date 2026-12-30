@@ -19,7 +19,7 @@ The app doesn't update by itself yet. New versions are on the releases page and 
 What works:
 
 - Notifications show on the PC. Dismiss them, press their buttons and reply from there.
-- Texts show on the PC, and you can reply. A one-time code gets a Copy code button on the PC and stays hidden until you ask.
+- Texts: the PC's Messages app has the conversations on your phone, with their pictures. Read, search, reply, start a new one or send a picture, all from your own number, and the PC says whether it was sent. This needs wildos-link 0.1.10; before that, new texts show on the PC and you can reply. A one-time code gets a Copy code button on the PC and stays hidden until you ask.
 - See who is calling, and answer or decline. The sound stays on the phone. Hanging up from the PC needs wildos-link 0.1.9; before that, hang up on the phone.
 - What you copy on the PC arrives on the phone. Sending the phone's clipboard takes a tap: Android does not let an app read it in the background.
 - Send files, links and text either way. New photos can go to the PC's Pictures, and the PC's Files can open the phone's storage. Both start switched off.
@@ -28,6 +28,8 @@ What works:
 - Approve admin prompts on the PC with a fingerprint or PIN. Android asks for it as you open the request, and shows where the sensor is on your phone.
 - Battery and signal on the PC.
 - A small picture of your home screen in the PC's Phone widget. It starts switched off, because Android only allows it through Accessibility. Some banking apps won't run while any app has that, so turn it off again if yours stops. It is never taken of an app, the recent apps, your notifications or the lock screen, and not at all on a launcher where the app can't be sure.
+
+RCS chats in Google Messages stay on the phone, because Android lets no other app read them. They still show as notifications you can reply to. Android 15 and newer also hides sign-in codes that come from other apps, but not those sent by text. Turning off Enhanced notifications in Android's settings may bring them back.
 
 Not possible from an ordinary Android app: call audio through the PC and switching the hotspot on. The phone's camera on the PC and controlling the phone from it are not built.
 
@@ -54,7 +56,7 @@ The last two need a Wild OS image and a checkout of the Wild OS repo. `tests/app
 ## Where things are
 
 - `link/`: the protocol, plain Kotlin with no Android in it. `Engine.kt` keeps the sessions, `Pairing.kt` links a PC, `Tls.kt` holds each session to the key that was paired.
-- `app/`: the Android side. `Link.kt` ties the engine to the service and the screens, and each integration has its own file.
+- `app/`: the Android side. `Link.kt` ties the engine to the service and the screens, and each integration has its own file. `Texts.kt` only reads the phone's messages; Android itself lists what is sent.
 
 ## Licence
 

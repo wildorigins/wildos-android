@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import io.wildos.link.proto.Codes
 import io.wildos.link.proto.Packet
 import io.wildos.link.proto.text
 import kotlinx.serialization.json.JsonObject
@@ -35,9 +36,13 @@ class PhoneNotifications : NotificationListenerService() {
         if (!mirrored(posted)) return
         if (posted.packageName == Telephony.Sms.getDefaultSmsPackage(this) && Link.takers("sms").isNotEmpty()) {
             // The text itself goes to the PC as a text. Anything else this app
-            // says (a picture message, an RCS chat) only comes this way, so
-            // wait to see whether a text with these words arrived.
-            Link.main.postDelayed({ if (!Texts.justArrived(body(posted).text("text"))) sendToAll(posted) }, 1500)
+            // says, such as an RCS chat, only comes this way, so wait to see
+            // whether a text with these words arrived.
+            Link.main.postDelayed({
+                val said = body(posted)
+                val words = said.text("text")
+                if (!(if (words == redacted) Texts.codeArrived() else Texts.justArrived(said.text("title"), words))) sendToAll(posted)
+            }, 2000)
         } else {
             sendToAll(posted)
         }
@@ -55,7 +60,10 @@ class PhoneNotifications : NotificationListenerService() {
         }
     }
 
-    private fun sendToAll(posted: StatusBarNotification) = Link.takers("notifications").forEach { send(it, posted) }
+    private fun sendToAll(posted: StatusBarNotification) {
+        if (redacted != null && body(posted).text("text") == redacted) Link.prefs.edit().putBoolean(CODES_HIDDEN, true).apply()
+        Link.takers("notifications").forEach { send(it, posted) }
+    }
 
     private fun send(pc: String, posted: StatusBarNotification) {
         val body = body(posted)
@@ -88,8 +96,14 @@ class PhoneNotifications : NotificationListenerService() {
             val buttons = n.actions?.filter { it.remoteInputs.isNullOrEmpty() && !it.title.isNullOrBlank() } ?: emptyList()
             if (buttons.isNotEmpty()) put("actions", buildJsonArray { buttons.forEach { add(JsonPrimitive(it.title.toString())) } })
             if (replyAction(n) != null) put("requestReplyId", posted.key)
-            if (looksLikeCode("$title $text")) put("sensitive", true)
+            if (Codes.find("$title $text").isNotEmpty()) put("sensitive", true)
         }
+    }
+
+    /** What Android 15 and newer show an app like this one in place of a sign-in code. */
+    private val redacted by lazy {
+        val id = resources.getIdentifier("redacted_notification_message", "string", "android")
+        if (id != 0) getString(id) else null
     }
 
     // A chat's notification holds the whole conversation; the PC wants what was just said.
@@ -122,6 +136,8 @@ class PhoneNotifications : NotificationListenerService() {
     }
 
     companion object {
+        const val CODES_HIDDEN = "codes-hidden"
+
         @Volatile private var listener: PhoneNotifications? = null
 
         // What each PC was told of, so reconnecting does not show it all again.
@@ -149,6 +165,24 @@ class PhoneNotifications : NotificationListenerService() {
             sent.remove(pc)
         }
 
+        /**
+         * The text was read on the PC. Only the phone's own messages app may
+         * mark it so, which it does from its notification.
+         */
+        fun textRead(names: Set<String>) {
+            val service = listener ?: return
+            val app = Telephony.Sms.getDefaultSmsPackage(service) ?: return
+            try {
+                for (posted in service.activeNotifications ?: return) {
+                    if (posted.packageName != app || posted.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() !in names) continue
+                    val read = posted.notification.actions?.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_MARK_AS_READ }
+                    if (read != null) read.actionIntent.send() else service.cancelNotification(posted.key)
+                }
+            } catch (_: android.app.PendingIntent.CanceledException) {
+            } catch (_: SecurityException) {
+            }
+        }
+
         fun received(packet: Packet) {
             val service = listener ?: return
             try {
@@ -164,9 +198,3 @@ class PhoneNotifications : NotificationListenerService() {
         }
     }
 }
-
-private val DIGITS = Regex("(?<![\\d+])\\d{4,8}(?!\\d)")
-private val CODE_WORDS = Regex("\\b(code|passcode|otp|pin|verification|verify|one[- ]time|2fa|login|sign[- ]in|security)\\b", RegexOption.IGNORE_CASE)
-
-/** The same test Wild OS Mobile uses for a one-time code. */
-fun looksLikeCode(text: String) = DIGITS.containsMatchIn(text) && CODE_WORDS.containsMatchIn(text)

@@ -27,7 +27,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** The name in Contacts for a number, if the person lets the app look. */
-private fun contactName(number: String): String {
+fun contactName(number: String): String {
     if (number.isEmpty() || !Link.granted(android.Manifest.permission.READ_CONTACTS)) return ""
     val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
     return Link.context.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)
@@ -116,49 +116,6 @@ object Status {
 }
 
 /** Texts as they arrive, and replies written on the PC. */
-object Texts {
-    private val recent = ArrayDeque<Pair<Long, String>>()
-
-    fun arrived(address: String, body: String, date: Long) {
-        synchronized(recent) {
-            recent.addLast(System.currentTimeMillis() to body.trim())
-            while (recent.size > 20) recent.removeFirst()
-        }
-        val name = contactName(address)
-        Link.engine?.sendToAll("kdeconnect.sms.messages") {
-            put("messages", buildJsonArray {
-                add(buildJsonObject {
-                    put("addresses", buildJsonArray {
-                        add(buildJsonObject {
-                            put("address", address)
-                            if (name.isNotEmpty()) put("name", name)
-                        })
-                    })
-                    put("body", body)
-                    put("date", date)
-                    put("type", 1)
-                    put("read", false)
-                    if (looksLikeCode(body)) put("sensitive", true)
-                })
-            })
-        }
-    }
-
-    /** Whether a text with these words came in the last few seconds. */
-    fun justArrived(shown: String): Boolean = synchronized(recent) {
-        val since = System.currentTimeMillis() - 15_000
-        shown.isNotBlank() && recent.any { (at, body) -> at > since && (shown.contains(body) || body.contains(shown.trim())) }
-    }
-
-    fun send(packet: Packet) {
-        val text = packet.body.text("messageBody")
-        val numbers = packet.body.items("addresses").mapNotNull { (it as? JsonObject)?.text("address") }.filter { it.isNotBlank() }
-        if (text.isBlank() || !Link.granted(android.Manifest.permission.SEND_SMS)) return
-        @Suppress("DEPRECATION")
-        val sms = if (Build.VERSION.SDK_INT >= 31) Link.context.getSystemService(SmsManager::class.java) else SmsManager.getDefault()
-        for (number in numbers) sms.sendMultipartTextMessage(number, null, sms.divideMessage(text), null, null)
-    }
-}
 
 class TextReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

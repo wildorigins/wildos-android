@@ -20,6 +20,7 @@ class LinkService : Service() {
         Link.startEngine()
         Status.start(this)
         Calls.start(this)
+        Texts.start()
         Photos.start(this)
     }
 
@@ -29,6 +30,7 @@ class LinkService : Service() {
     override fun onDestroy() {
         running = null
         Photos.stop(this)
+        Texts.stop()
         Calls.stop(this)
         Status.stop(this)
         Ring.stop()

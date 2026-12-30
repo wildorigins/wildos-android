@@ -35,7 +35,12 @@
     <string name="calls">Calls</string>
     <string name="calls_text">Answer on the PC, talk on the phone</string>
     <string name="texts">Texts</string>
-    <string name="texts_text">Read and reply on the PC</string>
+    <string name="texts_text">Read and send them on the PC</string>
+    <string name="earlier_texts">Earlier texts</string>
+    <string name="earlier_texts_text">Lets Messages on the PC show the texts already on this phone</string>
+    <string name="allow">Allow</string>
+    <string name="codes_hidden">Sign-in codes from apps</string>
+    <string name="codes_hidden_text">Android hides these from the PC. Turning off Enhanced notifications in Android\'s settings may bring them back. Codes sent by text are not affected.</string>
     <string name="clipboard">Clipboard</string>
     <string name="clipboard_text">What you copy on the PC lands here</string>
     <string name="files">Files to and from the PC</string>

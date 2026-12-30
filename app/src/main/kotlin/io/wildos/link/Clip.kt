@@ -10,6 +10,7 @@ import android.os.PersistableBundle
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
+import io.wildos.link.proto.Codes
 import io.wildos.link.proto.Packet
 import io.wildos.link.proto.flag
 import io.wildos.link.proto.long
@@ -33,7 +34,7 @@ object Clip {
             val at = packet.body.long("timestamp")
             if (at <= seen || text == last || seen == 0L) return touched(pc)
         }
-        put(text, packet.body.flag("sensitive") || looksLikeCode(text))
+        put(text, packet.body.flag("sensitive") || Codes.find(text).isNotEmpty())
         touched(pc)
     }
 
@@ -54,7 +55,7 @@ object Clip {
         val clip = clipboard.primaryClip
         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(from)?.toString() ?: ""
         if (text.isEmpty() || text.toByteArray().size > MAX_BYTES) return R.string.clipboard_empty
-        val secret = clip?.description?.extras?.getBoolean(SENSITIVE) == true || looksLikeCode(text)
+        val secret = clip?.description?.extras?.getBoolean(SENSITIVE) == true || Codes.find(text).isNotEmpty()
         val pcs = Link.takers("clipboard")
         if (pcs.isEmpty()) return R.string.no_pc
         for (pc in pcs) {
