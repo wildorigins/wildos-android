@@ -27,6 +27,8 @@ What works:
 - Ring one from the other.
 - Approve admin prompts on the PC with a fingerprint or PIN. Android asks for it as you open the request, and shows where the sensor is on your phone.
 - Battery and signal on the PC.
+- Away from home, over your own VPN. With Tailscale or WireGuard on both the phone and the PC, the app finds the PC through it, and says "Connected over your VPN". Nothing of ours sits in between.
+- Ganger, if the PC has it: see what your coding agents are doing, answer their questions, allow an address, read the chat and the changes, try the page an agent is building, review, merge, and start new jobs. It starts switched off, under On your PC. Questions arrive as notifications with the app closed, and can be answered from the lock screen once you unlock the phone. Merging, and always allowing an address, take your fingerprint, or the screen lock on a phone without a sensor. This needs a wildos-link and a Ganger that know about it; until the PC says so, the switch isn't there.
 - A small picture of your home screen in the PC's Phone widget. It starts switched off, because Android only allows it through Accessibility. Some banking apps won't run while any app has that, so turn it off again if yours stops. It is never taken of an app, the recent apps, your notifications or the lock screen, and not at all on a launcher where the app can't be sure.
 
 RCS chats in Google Messages stay on the phone, because Android lets no other app read them. They still show as notifications you can reply to. Android 15 and newer also hides sign-in codes that come from other apps, but not those sent by text. Turning off Enhanced notifications in Android's settings may bring them back.
@@ -50,14 +52,19 @@ The app is then in `app/build/outputs/apk/release`. Without a signing key it is 
     tests/daemon.sh                 # the protocol against the real wildos-link
     tools/emulator.sh start && tools/emulator.sh ready
     tests/app.py                    # the app on Android 16 against the real wildos-link
+    tests/app.py --agents           # Ganger in the app, with tests/ganger.py answering for the PC
 
-The last two need a Wild OS image and a checkout of the Wild OS repo. `tests/app.py --daemon FOLDER` tries a changed wildos-link.
+The last three need a Wild OS image and a checkout of the Wild OS repo. `tests/app.py --daemon FOLDER` tries a changed wildos-link, and `--shots FOLDER` keeps a picture of every screen. `tests/agents.py` enrols a fingerprint on the emulator, so the prompts are Android's own. The containers have a limit on their memory and are the first to go when the PC runs out.
+
+`tests/ganger.py` can also be used by itself: it answers wildos-link the way Ganger does, with a few made up jobs, and its first lines say what it can be told to do.
 
 ## Where things are
 
 - `link/`: the protocol, plain Kotlin with no Android in it. `Engine.kt` keeps the sessions, `Pairing.kt` links a PC, `Tls.kt` holds each session to the key that was paired.
 - `app/`: the Android side. `Link.kt` ties the engine to the service and the screens, and each integration has its own file. `Texts.kt` only reads the phone's messages; Android itself lists what is sent.
+- Reaching a PC: `Addresses.kt` and `Race.kt` in `link/` decide which address to try over which network, and `Networks.kt` in `app/` knows the phone's networks.
+- Ganger: `Ganger.kt`, `Alerts.kt` and `PreviewProxy.kt` in `link/` are its messages, its notifications and the way to a page on the PC. In `app/`, `Agents.kt` keeps the connection and `AgentAlerts.kt` the notifications; the screens are in `Shell.kt`, `AgentsScreen.kt`, `JobScreen.kt`, `ReviewScreen.kt`, `ControlsScreen.kt` and `Sheets.kt`. The preview's proxy listens on the phone alone and turns away any app without the secret it gives its own page.
 
 ## Licence
 
-GPL-3.0-or-later. The Albert Sans font is under the SIL Open Font License.
+GPL-3.0-or-later. The Albert Sans and JetBrains Mono fonts are under the SIL Open Font License.

@@ -30,9 +30,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -74,7 +78,15 @@ object Guard {
 fun AgentsScreen(jobs: Jobs, stage: Stage) = Box(Modifier.fillMaxSize().background(Wild.ground).safeDrawingPadding(), Alignment.TopCenter) {
     val snapshot = jobs.snapshot
     val now = ticking(1000)
-    Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+    val scroll = rememberScrollState()
+    // Work that is being split shows at the top, where someone further down would miss it.
+    val planned = Agents.plans.collectAsState().value.size
+    var before by remember { mutableIntStateOf(planned) }
+    LaunchedEffect(planned) {
+        if (planned > before) scroll.animateScrollTo(0)
+        before = planned
+    }
+    Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
         Row(Modifier.heightIn(min = 66.dp).padding(4.dp, 14.dp, 0.dp, 16.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Words(stringResource(R.string.ganger), 26, 550, Modifier.semantics { heading() })

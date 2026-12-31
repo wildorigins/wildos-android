@@ -1,14 +1,20 @@
 package io.wildos.link
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,19 +24,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.wildos.link.proto.DiffLine
 import io.wildos.link.proto.Job
 import io.wildos.link.proto.Note
 import io.wildos.link.proto.Review
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 private fun side(line: DiffLine) = if (line.kind == "del") "old" else "new"
 private fun number(line: DiffLine) = (if (line.kind == "del") line.old else line.new) ?: 0
@@ -106,6 +117,16 @@ fun ReviewScreen(id: String, jobs: Jobs, stage: Stage) {
             item("tap") { Words(stringResource(R.string.tap_line), 13, color = Wild.muted, modifier = Modifier.padding(4.dp, 10.dp)) }
         }
         AwayBar(jobs)
+        // Merged or taken back on the PC meanwhile, or by a merge whose answer got lost.
+        var tellGone by remember(id) { mutableStateOf(false) }
+        LaunchedEffect(gone, busy) {
+            tellGone = false
+            if (gone && id !in busy) {
+                delay(1_000)
+                tellGone = true
+            }
+        }
+        if (tellGone) Words(stringResource(if (found == null) R.string.fail_gone else R.string.fail_changed), 14, modifier = Modifier.fillMaxWidth().padding(16.dp, 8.dp), color = Wild.muted, align = TextAlign.Center)
         Box(Modifier.fillMaxWidth().height(1.dp).background(Wild.control))
         if (shown == null || job == null) return@Over
         val base = shown.base.ifEmpty { "main" }
@@ -128,9 +149,25 @@ fun ReviewScreen(id: String, jobs: Jobs, stage: Stage) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun Writing(before: String, cancel: () -> Unit, add: (String) -> Unit) = Column(
-    Modifier.padding(12.dp, 6.dp, 12.dp, 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Wild.control).padding(13.dp, 11.dp),
+private fun Writing(before: String, cancel: () -> Unit, add: (String) -> Unit) {
+    // Android only keeps the line being typed above the keyboard, which leaves the buttons under it.
+    val whole = remember { BringIntoViewRequester() }
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    LaunchedEffect(Unit) {
+        snapshotFlow { keyboard.getBottom(density) }.collectLatest {
+            delay(150)
+            whole.bringIntoView()
+        }
+    }
+    WritingCard(before, cancel, add, Modifier.bringIntoViewRequester(whole))
+}
+
+@Composable
+private fun WritingCard(before: String, cancel: () -> Unit, add: (String) -> Unit, modifier: Modifier) = Column(
+    modifier.padding(12.dp, 6.dp, 12.dp, 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Wild.control).padding(13.dp, 11.dp),
 ) {
     var text by rememberSaveable { mutableStateOf(before) }
     val focus = remember { FocusRequester() }
