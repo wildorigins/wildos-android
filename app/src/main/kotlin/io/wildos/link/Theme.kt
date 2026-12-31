@@ -64,6 +64,13 @@ private val Albert = FontFamily(
     },
 )
 
+/** For code and addresses. */
+val Mono = FontFamily(Font(R.font.jetbrains_mono))
+
+/** What an agent added and took away. */
+val Added = Color(0x262fbf62)
+val Taken = Color(0x24ff8b84)
+
 @Composable
 fun WildTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()

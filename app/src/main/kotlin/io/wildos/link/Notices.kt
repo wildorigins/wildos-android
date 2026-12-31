@@ -17,6 +17,7 @@ object Notices {
     const val CHANNEL_FILES = "files"
     const val CHANNEL_APPROVE = "approve"
     const val CHANNEL_RING = "ring"
+    const val CHANNEL_AGENTS = "agents"
     private val next = AtomicInteger(100)
 
     fun createChannels(context: Context) {
@@ -26,6 +27,7 @@ object Notices {
                 channel(CHANNEL_LINK, R.string.channel_link, NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
                 channel(CHANNEL_FILES, R.string.channel_files, NotificationManager.IMPORTANCE_DEFAULT),
                 channel(CHANNEL_APPROVE, R.string.channel_approve, NotificationManager.IMPORTANCE_HIGH),
+                channel(CHANNEL_AGENTS, R.string.channel_agents, NotificationManager.IMPORTANCE_HIGH),
                 // The ringing makes its own sound, at alarm volume.
                 channel(CHANNEL_RING, R.string.channel_ring, NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
             ),

@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonObject
 data class Alert(
     val id: String, val kind: String, val job: String, val title: String, val project: String, val agentName: String, val text: String,
     val options: List<Choice>, val freeText: Boolean, val requestId: String, val host: String, val at: Long,
+    /** As it came, to put it up again later. */
+    val raw: String = "",
 ) {
     companion object {
         const val QUESTION = "question"
@@ -16,7 +18,7 @@ data class Alert(
         fun of(o: JsonObject) = Alert(
             o.text("id"), o.text("kind"), o.text("job"), o.text("title").take(200), o.text("project").take(200), o.text("agentName").take(100), o.text("text").take(2000),
             o.children("options").map { Choice(it.text("id"), it.text("label").take(200), it.flag("primary")) }.filter { it.id.isNotEmpty() },
-            o.flag("freeText"), o.text("requestId"), o.text("host").take(300), o.time("at"),
+            o.flag("freeText"), o.text("requestId"), o.text("host").take(300), o.time("at"), o.toString(),
         ).takeIf { it.id.isNotEmpty() && it.id.length <= 200 }
     }
 }
@@ -65,6 +67,9 @@ class AlertBook(seen: Set<String> = emptySet(), private val keep: (Set<String>) 
         }
         return Change(new, gone)
     }
+
+    /** Whether it is still open, as far as the PC has said. */
+    @Synchronized fun knows(id: String) = id in seen
 
     /** Everything goes: the switch was turned off, or the PC unlinked. */
     @Synchronized fun empty(): Change {

@@ -91,7 +91,7 @@ fun SmallBrand() = Row(Modifier.padding(4.dp, 22.dp, 4.dp, 0.dp), Arrangement.sp
 }
 
 @Composable
-fun Glyph(icon: ImageVector, tint: Color = Wild.ink, size: Int = 22) = Image(icon, null, Modifier.size(size.dp), colorFilter = ColorFilter.tint(tint))
+fun Glyph(icon: ImageVector, tint: Color = Wild.ink, size: Int = 22, said: String? = null) = Image(icon, said, Modifier.size(size.dp), colorFilter = ColorFilter.tint(tint))
 
 /** An icon on its soft square, or the turning ring while something is being looked for. */
 @Composable
@@ -99,14 +99,15 @@ fun Badge(icon: ImageVector?, size: Int) = Box(Modifier.size(size.dp).clip(Round
     if (icon == null) Orbit(size / 2) else Glyph(icon, Wild.accentText, if (size > 60) 30 else 26)
 }
 
+/** [edge] is the room around it and [line] how thick it is, both in parts of its size. */
 @Composable
-fun Orbit(size: Int) {
+fun Orbit(size: Int, edge: Float = 0.1f, line: Float = 0.11f) {
     val moving = rememberInfiniteTransition(label = "orbit")
     val turn by moving.animateFloat(0f, 360f, infiniteRepeatable(tween(1900, easing = LinearEasing)), label = "turn")
     val sweep by moving.animateFloat(27f, 60f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "sweep")
     val colour = Wild.accentText
-    Canvas(Modifier.size(size.dp).padding((size * 0.1f).dp)) {
-        val stroke = Stroke(this.size.width * 0.11f, cap = StrokeCap.Round)
+    Canvas(Modifier.size(size.dp).padding((size * edge).dp)) {
+        val stroke = Stroke(this.size.width * line, cap = StrokeCap.Round)
         drawCircle(colour, alpha = 0.22f, style = stroke)
         drawArc(colour, turn, sweep, false, style = stroke)
         drawArc(colour, turn + 180f, sweep, false, style = stroke)
@@ -196,19 +197,19 @@ fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     Rows(content)
 }
 
-private val RowShape = RoundedCornerShape(4.dp)
+val RowShape = RoundedCornerShape(4.dp)
 
 @Composable
 fun Line(
     icon: ImageVector, title: String, text: String? = null, tint: Color = Wild.ink, ink: Color = Wild.ink,
     press: (() -> Unit)? = null, end: @Composable () -> Unit = {},
-) = Line(if (press != null) Modifier.pressable(RowShape, Wild.card, press = press) else Modifier.clip(RowShape).background(Wild.card), icon, title, text, tint, ink, end)
+) = Line(if (press != null) Modifier.pressable(RowShape, Wild.card, press = press) else Modifier.clip(RowShape).background(Wild.card), { Glyph(icon, tint) }, title, text, ink, end)
 
 @Composable
-private fun Line(modifier: Modifier, icon: ImageVector, title: String, text: String?, tint: Color, ink: Color, end: @Composable () -> Unit) = Row(
+fun Line(modifier: Modifier, start: @Composable () -> Unit, title: String, text: String?, ink: Color = Wild.ink, end: @Composable () -> Unit) = Row(
     modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp, 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {
-    Glyph(icon, tint)
+    start()
     Column(Modifier.weight(1f)) {
         Words(title, 16, 480, color = ink)
         if (text != null) Words(text, 13, color = Wild.muted)
@@ -219,8 +220,12 @@ private fun Line(modifier: Modifier, icon: ImageVector, title: String, text: Str
 @Composable
 fun Toggle(icon: ImageVector, title: Int, text: Int, on: Boolean, change: (Boolean) -> Unit) = Line(
     Modifier.clip(RowShape).background(Wild.card).toggleable(on, role = Role.Switch, onValueChange = change),
-    icon, stringResource(title), stringResource(text), Wild.ink, Wild.ink,
-) {
+    { Glyph(icon) }, stringResource(title), stringResource(text),
+) { Switch(on) }
+
+/** Only the look of one: the row it is in is what is pressed and read out. */
+@Composable
+fun Switch(on: Boolean) {
     val at by animateDpAsState(if (on) 24.dp else 4.dp, spring(0.72f, 420f), label = "knob")
     val track by animateColorAsState(if (on) Wild.accent else Wild.track, tween(200), label = "track")
     val block by animateColorAsState(if (on) AccentInk else Color.White, tween(200), label = "block")

@@ -3,11 +3,6 @@ package io.wildos.link
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.hardware.biometrics.BiometricManager
-import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
-import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -71,10 +66,7 @@ class ApproveActivity : ComponentActivity() {
     private var askNow = false
     private val late = Runnable { tooLate() }
 
-    private val fingerprint by lazy {
-        packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) &&
-            getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
-    }
+    private val fingerprint by lazy { Prove.byFinger() }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -166,18 +158,9 @@ class ApproveActivity : ComponentActivity() {
     // approves nothing. Android draws this, as only it knows where the sensor is.
     private fun prove(asked: ApprovalRequest) {
         asking?.cancel()
-        val signal = CancellationSignal().also { asking = it }
-        BiometricPrompt.Builder(this)
-            .setTitle(getString(R.string.approve_prompt, Link.nameOf(asked.deviceId)))
-            .setSubtitle(asked.title)
-            .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
-            .build()
-            .authenticate(signal, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    if (signal.isCanceled) return
-                    Approvals.answer(asked.id, true)
-                    finish()
-                }
-            })
+        asking = Prove.ask(this, getString(R.string.approve_prompt, Link.nameOf(asked.deviceId)), asked.title) {
+            Approvals.answer(asked.id, true)
+            finish()
+        }
     }
 }

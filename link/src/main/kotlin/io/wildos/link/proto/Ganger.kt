@@ -149,6 +149,9 @@ fun JsonObject.time(key: String): Long = text(key).let {
 class GangerFailure(val code: String, message: String = code) : Exception(message) {
     companion object {
         const val LOST = "lost"
+
+        /** Never sent: there was no connection to begin with. */
+        const val AWAY = "away"
     }
 }
 

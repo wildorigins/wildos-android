@@ -2,12 +2,14 @@ package io.wildos.link
 
 import android.Manifest
 import android.app.AppOpsManager
+import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,13 +52,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.wildos.link.proto.GANGER
+import io.wildos.link.proto.Proof
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
     // Permissions are given on Android's own screens; this has everything looked at again.
@@ -80,13 +87,56 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         enableEdgeToEdge()
+        if (state == null) follow(intent)
         setContent {
             WildTheme {
                 val pairing by Link.pairing.collectAsState()
-                if (pairing == PairState.Idle) Screen { Home() } else Linking(pairing)
+                if (pairing == PairState.Idle) Shell(way, ::prove) { Screen { Home() } } else Linking(pairing)
                 explain?.let { AccessDialog(it) }
                 if (blocked) BlockedDialog()
             }
+        }
+    }
+
+    private val way = MutableStateFlow<Way?>(null)
+    private var prompt: CancellationSignal? = null
+
+    /** To the agents, from a notification or the icon on the home screen. */
+    private fun follow(intent: Intent) {
+        if (intent.action == AGENTS) way.value = Way(intent.getStringExtra(PC).orEmpty(), intent.getStringExtra(PAGE).orEmpty().takeIf(PAGES::matches).orEmpty())
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    private fun prove(title: String, text: String, proven: (Proof) -> Unit) {
+        prompt?.cancel()
+        prompt = Prove.ask(this, title, text, proven)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Agents.shown()
+    }
+
+    override fun onStop() {
+        Agents.hidden()
+        super.onStop()
+    }
+
+    companion object {
+        const val AGENTS = "io.wildos.link.AGENTS"
+        private const val PC = "pc"
+        private const val PAGE = "page"
+        private val PAGES = Regex("(job|review):[^:\n]+(:reply)?")
+
+        fun toJob(context: Context, pc: String, job: String, review: Boolean, reply: Boolean): Intent {
+            val page = (if (review) "review:" else "job:") + job + if (reply) ":reply" else ""
+            // The address only tells one notification's intent from another's.
+            return Intent(AGENTS, Uri.fromParts("wildos-agents", "$pc/$page", null), context, MainActivity::class.java)
+                .putExtra(PC, pc).putExtra(PAGE, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
 
@@ -157,7 +207,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun ColumnScope.Home() {
         val pcs by Link.pcs.collectAsState()
-        var chosen by rememberSaveable { mutableStateOf("") }
+        val chosen by Link.chosen.collectAsState()
         val pc = pcs.firstOrNull { it.device.id == chosen } ?: pcs.firstOrNull()
         Row(Modifier.padding(4.dp, 14.dp, 4.dp, 18.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Image(painterResource(R.drawable.brand), null, Modifier.size(32.dp))
@@ -175,7 +225,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (pcs.size > 1) Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
-            pcs.forEach { WideButton(it.device.name, Modifier.weight(1f), primary = it == pc) { chosen = it.device.id } }
+            pcs.forEach { WideButton(it.device.name, Modifier.weight(1f), primary = it == pc) { Link.chosen.value = it.device.id; Agents.poke() } }
         }
         // Read so a visit to Android's settings redraws the switches.
         val seen = visit
@@ -183,6 +233,15 @@ class MainActivity : ComponentActivity() {
         val players by PcMedia.players.collectAsState()
         if (pc.reachable) players[pc.device.id].orEmpty().filter { it.title.isNotEmpty() }.forEach { Playing(it, pc.device.name) }
         val name = pc.device.name
+        if (pc.device.ganger) Group(stringResource(R.string.group_on_pc, name)) {
+            Line(
+                Modifier.clip(RowShape).background(Wild.card).toggleable(pc.device.wants(GANGER), role = Role.Switch) { on ->
+                    if (on && Build.VERSION.SDK_INT >= 33 && !Link.granted(Manifest.permission.POST_NOTIFICATIONS)) askFor(Manifest.permission.POST_NOTIFICATIONS)
+                    Link.setFeature(pc.device.id, GANGER, on)
+                },
+                { Image(painterResource(R.drawable.ganger), null, Modifier.size(30.dp)) }, stringResource(R.string.ganger), stringResource(R.string.ganger_text),
+            ) { Switch(pc.device.wants(GANGER)) }
+        }
         Group(stringResource(R.string.group_everyday, name)) {
             Feature(pc, seen, Icons.message, R.string.notifications, R.string.notifications_text, "notifications") { explain = listener }
             if (Link.prefs.getBoolean(PhoneNotifications.CODES_HIDDEN, false) && "notifications" !in pc.device.off) {
@@ -261,7 +320,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(if (pc.reachable) Wild.good else Wild.off))
                     val wifi = remember(pc.reachable, visit) { onWifi() }
                     Words(
-                        stringResource(if (!pc.reachable) R.string.status_looking else if (wifi) R.string.status_wifi else R.string.status_connected),
+                        stringResource(if (!pc.reachable) R.string.status_away else if (pc.via == "vpn") R.string.status_vpn else if (wifi) R.string.status_wifi else R.string.status_connected),
                         14, color = Wild.muted,
                     )
                 }

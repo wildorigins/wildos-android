@@ -6,11 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.LinkProperties
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -20,17 +15,15 @@ import android.provider.Settings
 import android.util.Log
 import io.wildos.link.proto.ApprovalRequest
 import io.wildos.link.proto.Engine
+import io.wildos.link.proto.GANGER
 import io.wildos.link.proto.LinkEvents
 import io.wildos.link.proto.NearbyPc
-import io.wildos.link.proto.NetworkBinder
 import io.wildos.link.proto.Packet
 import io.wildos.link.proto.PairedDevice
 import io.wildos.link.proto.Pairing
 import io.wildos.link.proto.Store
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
-import java.net.DatagramSocket
-import java.net.Socket
 
 class LinkApp : Application() {
     override fun onCreate() {
@@ -40,7 +33,10 @@ class LinkApp : Application() {
 }
 
 /** A paired PC as the screens show it. */
-data class Pc(val device: PairedDevice, val reachable: Boolean, val offers: Set<String>)
+data class Pc(val device: PairedDevice, val reachable: Boolean, val offers: Set<String>, val via: String? = null) {
+    /** Ganger is on that PC, and turned on for it here. */
+    val agents get() = device.ganger && device.wants(GANGER)
+}
 
 sealed interface PairState {
     data object Idle : PairState
@@ -51,7 +47,7 @@ sealed interface PairState {
 }
 
 /** The one link this app runs: the engine while the service is up, and what the screens watch. */
-object Link : LinkEvents, NetworkBinder {
+object Link : LinkEvents {
     lateinit var context: Context
         private set
     lateinit var store: Store
@@ -64,10 +60,11 @@ object Link : LinkEvents, NetworkBinder {
     val nearby = MutableStateFlow<List<NearbyPc>>(emptyList())
     val pairing = MutableStateFlow<PairState>(PairState.Idle)
 
+    /** The PC the screens are about, when there is more than one. */
+    val chosen = MutableStateFlow("")
+
     @Volatile var engine: Engine? = null
         private set
-    @Volatile private var lan: Network? = null
-    private var lanAddresses = emptySet<String>()
     private var underWay: Pairing? = null
 
     fun init(app: Context) {
@@ -101,51 +98,17 @@ object Link : LinkEvents, NetworkBinder {
 
     fun startEngine() {
         if (engine != null) return
-        engine = Engine(store, { deviceName }, ::available, this, this).also { it.start() }
-        val request = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .build()
-        context.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request, network)
+        engine = Engine(store, { deviceName }, ::available, this, Networks).also { it.start() }
+        Networks.start { engine?.networkChanged() }
         if (pairing.value == PairState.Looking) engine?.findNearby(120)
     }
 
     fun stopEngine() {
-        context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
-        lan = null
-        lanAddresses = emptySet()
+        Networks.stop()
         val old = engine
         engine = null
         // Closing sockets counts as network work.
         Thread { old?.stop(); refresh() }.start()
-    }
-
-    // The PC is on this network even when the phone's internet comes from
-    // mobile data, so the link's sockets are tied to it.
-    private val network = object : ConnectivityManager.NetworkCallback() {
-        override fun onLinkPropertiesChanged(changed: Network, properties: LinkProperties) {
-            val addresses = properties.linkAddresses.map { it.address.hostAddress ?: "" }.toSet()
-            if (changed == lan && addresses == lanAddresses) return
-            lan = changed
-            lanAddresses = addresses
-            engine?.networkChanged()
-        }
-
-        override fun onLost(lost: Network) {
-            if (lost != lan) return
-            lan = null
-            lanAddresses = emptySet()
-            engine?.networkChanged()
-        }
-    }
-
-    override fun bind(socket: Socket) {
-        lan?.bindSocket(socket)
-    }
-
-    override fun bind(socket: DatagramSocket) {
-        lan?.bindSocket(socket)
     }
 
     // What this phone can offer
@@ -174,15 +137,16 @@ object Link : LinkEvents, NetworkBinder {
         if (key == PHOTOS && on) Photos.startFromNow()
     }
 
-    /** Permissions may have changed while the app was away. */
+    /** The app was opened: permissions may have changed, and someone is waiting for a PC out of reach. */
     fun recheck() {
-        Thread { engine?.featuresChanged(); Texts.recheck(); refresh() }.start()
+        Thread { engine?.featuresChanged(); engine?.dialNow(); Texts.recheck(); refresh() }.start()
     }
 
     fun setFeature(pc: String, feature: String, on: Boolean) {
         Thread {
             engine?.setFeature(pc, feature, on)
-                ?: store.update(pc) { it.copy(off = if (on) it.off - feature else it.off + feature) }
+                ?: store.update(pc) { it.with(feature, on) }
+            if (feature == GANGER && !on) Agents.forget(pc)
             refresh()
         }.start()
     }
@@ -246,8 +210,9 @@ object Link : LinkEvents, NetworkBinder {
 
     private fun refresh() {
         val running = engine
-        pcs.value = store.all().map { Pc(it, running?.reachable(it.id) == true, running?.peerFeatures(it.id) ?: emptySet()) }
+        pcs.value = store.all().map { Pc(it, running?.reachable(it.id) == true, running?.peerFeatures(it.id) ?: emptySet(), running?.via(it.id)) }
         LinkService.refresh()
+        Agents.poke()
     }
 
     override fun changed() = refresh()
@@ -271,6 +236,7 @@ object Link : LinkEvents, NetworkBinder {
         PcMedia.forget(deviceId)
         Photos.forget(deviceId)
         Texts.forget(deviceId)
+        Agents.forget(deviceId)
         main.post(::wake)
     }
 
@@ -288,6 +254,7 @@ object Link : LinkEvents, NetworkBinder {
             packet.type == "kdeconnect.findmyphone.request" -> Ring.start(nameOf(deviceId))
             packet.type == "kdeconnect.mpris" -> PcMedia.received(running, deviceId, packet)
             packet.type == "wildos.screen.request" -> HomePicture.asked(deviceId)
+            packet.type.startsWith("wildos.ganger.alert") -> AgentAlerts.received(deviceId, packet)
             packet.type == "kdeconnect.battery.request" -> Status.connected(running, deviceId)
         }
     }
@@ -314,7 +281,7 @@ object Link : LinkEvents, NetworkBinder {
     const val TAG = "WildLink"
     const val BROWSE = "browse"
     const val PHOTOS = "photos"
-    val FEATURES = listOf("notifications", "sms", "telephony", "clipboard", "share", "findmyphone", "mpris", "battery", "approve", HomePicture.FEATURE)
+    val FEATURES = listOf("notifications", "sms", "telephony", "clipboard", "share", "findmyphone", "mpris", "battery", "approve", HomePicture.FEATURE, GANGER)
     val TEXT_PERMISSIONS = arrayOf(android.Manifest.permission.RECEIVE_SMS, android.Manifest.permission.SEND_SMS)
     const val READ_TEXTS = android.Manifest.permission.READ_SMS
     val CALL_PERMISSIONS = arrayOf(
