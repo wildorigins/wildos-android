@@ -387,12 +387,18 @@ def checks(t):
         """Locked, and with the app swiped away."""
         sh("settings put global heads_up_notifications_enabled 0; settings put secure lock_screen_show_notifications 1; settings put secure lock_screen_allow_private_notifications 1")
         fresh()
-        sh("input keyevent HOME; input keyevent APP_SWITCH")
-        time.sleep(1.5)
-        sh("input swipe 540 1700 540 200 350")
-        time.sleep(1)
-        sh("input keyevent HOME")
-        check("MainActivity" not in sh("dumpsys activity recents | grep -E 'Recent #|realActivity'"), "the app is swiped away")
+        def recent():
+            return MAIN in sh("dumpsys activity recents | grep realActivity")
+
+        for _ in range(3):
+            sh("input keyevent HOME; input keyevent APP_SWITCH")
+            time.sleep(2)
+            sh("input swipe 540 1700 540 200 350")
+            time.sleep(1.5)
+            sh("input keyevent HOME")
+            if not recent():
+                break
+        check(not recent(), "the app is swiped away")
         do("clear", id="node")
         check(until(lambda: "Move to Node 22 needs you" not in notes()), "answered on the PC, its notification goes")
         do("ask", id="node")
@@ -439,7 +445,7 @@ def checks(t):
         time.sleep(1.5)
         shot("53-locked-private")
         text = " ".join(n.get("text", "") for n in t.screen())
-        check(HOST not in text and "address" not in text and "Wild OS Link" in text, "with private things hidden, the lock screen names nothing")
+        check(HOST not in text and "address" not in text and "Node" not in text and re.search("Wild OS Link|An agent has something", text), "with private things hidden, the lock screen names nothing")
         sh("settings put secure lock_screen_allow_private_notifications 1")
         unlock()
 
