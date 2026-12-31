@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 tools/gradle.sh :app:assembleRelease
 out=$(cd "$(dirname "$3")" && pwd)
-docker run --rm --network none -u "$(id -u):$(id -g)" --env-file "$2" -v "$1":/key.jks:ro \
+docker run --rm --memory 2g --memory-swap 2g --oom-score-adj 1000 --network none -u "$(id -u):$(id -g)" --env-file "$2" -v "$1":/key.jks:ro \
     -v "$PWD/app/build/outputs/apk/release":/in:ro -v "$out":/out --entrypoint sh wildos-android -c '
     tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
     "$tool" sign --ks /key.jks --ks-key-alias "$WILDOS_KEY_ALIAS" --ks-pass env:WILDOS_STORE_PASSWORD --key-pass env:WILDOS_KEY_PASSWORD \

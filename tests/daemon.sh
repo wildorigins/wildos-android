@@ -26,8 +26,8 @@ phone_says() { grep -qE -- "$1" "$W/phone.log"; }
 pc_heard() { pc "grep -qE -- \"$1\" /tmp/mon.log"; }
 noticed() { pc "grep -qE -- \"$1\" /tmp/fakes.log"; }
 
-docker run -d --name $N-pc --hostname pc --network $N-net -v "$LINK_TESTS":/t:ro --entrypoint sleep "$IMAGE" 600 >/dev/null
-docker run -d -i --name $N-phone --network $N-net -v "$HERE/link/build/install/link":/l:ro --entrypoint sleep wildos-android 600 >/dev/null
+docker run -d --memory 1g --memory-swap 1g --oom-score-adj 1000 --name $N-pc --hostname pc --network $N-net -v "$LINK_TESTS":/t:ro --entrypoint sleep "$IMAGE" 600 >/dev/null
+docker run -d -i --memory 2g --memory-swap 2g --oom-score-adj 1000 --name $N-phone --network $N-net -v "$HERE/link/build/install/link":/l:ro --entrypoint sleep wildos-android 600 >/dev/null
 docker exec $N-pc bash -c '
     mkdir -p /tmp/h/Downloads /tmp/r; chmod 700 /tmp/r
     echo "export HOME=/tmp/h XDG_RUNTIME_DIR=/tmp/r LC_ALL=C.UTF-8 QT_FORCE_STDERR_LOGGING=1" > /tmp/env
