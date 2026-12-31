@@ -2,7 +2,7 @@
 """The app itself, on the test phone, against the real wildos-link daemon.
 
     tools/emulator.sh start; tools/emulator.sh ready
-    tests/app.py [--apk APK] [--shots DIR] [--keep]
+    tests/app.py [--apk APK] [--shots DIR] [--keep] [--agents]
 
 Pairs through the app's own screens, then checks each integration with the
 app out of sight. --keep leaves the PC and the pairing up afterwards.
@@ -28,6 +28,8 @@ ap.add_argument("--link-tests", default=os.path.expanduser("~/src/wildos-dev/pac
 ap.add_argument("--daemon", help="a wildos-link build folder, for trying a changed daemon")
 ap.add_argument("--shots")
 ap.add_argument("--keep", action="store_true")
+ap.add_argument("--agents", action="store_true", help="only Ganger, played by tests/ganger.py")
+ap.add_argument("--only", help="with --agents, some parts of it: finger,switch,listed")
 args = ap.parse_args()
 
 PHONE, PC, NET, APP = "wildos-android-phone", "wla-app-pc", "wla-app-net", args.package
@@ -148,13 +150,13 @@ def clean():
 
 clean()
 run("docker", "network", "create", "--internal", NET)
-run("docker", "run", "-d", "--name", PC, "--hostname", "studio-pc", "--network", NET, "-v", f"{args.link_tests}:/t:ro",
+run("docker", "run", "-d", "--memory", "1g", "--memory-swap", "1g", "--oom-score-adj", "1000", "--name", PC, "--hostname", "studio-pc", "--network", NET, "-v", f"{args.link_tests}:/t:ro", "-v", f"{HERE}/tests:/a:ro",
     *(["-v", f"{args.daemon}/wildos-link:/usr/libexec/wildos/wildos-link:ro"] if args.daemon else []),
     "--entrypoint", "sleep", args.image, "infinity")
 run("docker", "network", "connect", NET, PHONE)
 pc_setup = r"""
-mkdir -p /tmp/h/Downloads /tmp/h/Pictures /tmp/r; chmod 700 /tmp/r
-echo "export HOME=/tmp/h XDG_RUNTIME_DIR=/tmp/r LC_ALL=C.UTF-8 QT_FORCE_STDERR_LOGGING=1" > /tmp/env; . /tmp/env
+mkdir -p /tmp/h/Downloads /tmp/h/Pictures /tmp/r /tmp/ganger; chmod 700 /tmp/r /tmp/ganger
+echo "export HOME=/tmp/h WILDOS_GANGER_HOME=/tmp/ganger XDG_RUNTIME_DIR=/tmp/r LC_ALL=C.UTF-8 QT_FORCE_STDERR_LOGGING=1" > /tmp/env; . /tmp/env
 echo "export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address)" >> /tmp/env; . /tmp/env
 mv /usr/share/dbus-1/services/org.wildos.Link.service /tmp/
 nohup python3 /t/fakes.py >/tmp/fakes.err 2>&1 &
@@ -217,6 +219,9 @@ def picture_message(words, date, read):
 
 picture_message(f"An old picture {RUN}", int(time.time()) - 60, 1)
 
+if args.agents:
+    # The PC says it has Ganger from the start; the last checks take it away.
+    run("docker", "exec", "-d", PC, "python3", "/a/ganger.py", "/tmp/ganger")
 link("Pair", "network")
 tap("^Link a PC$")
 until(lambda: find("Looking on this network"))
@@ -251,6 +256,10 @@ def features():
 def tell(kind, **body):
     link("Send", device, kind, json.dumps(body))
 
+
+if args.agents:
+    import agents
+    sys.exit(agents.checks(sys.modules[__name__]))
 
 check(all(f"'{f}'" in features() for f in "notifications sms telephony clipboard share findmyphone mpris battery approve".split()),
       "the PC can use every feature the phone offers")
