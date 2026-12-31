@@ -61,7 +61,13 @@ object Types {
     const val PAYLOAD_START = "wildos.payload.start"
     const val APPROVE_REQUEST = "wildos.approve.request"
     const val APPROVE_RESPONSE = "wildos.approve.response"
+    const val GANGER_STREAM = "wildos.ganger.stream"
 }
+
+const val GANGER = "ganger"
+
+/** Features that stay off for a PC until someone turns them on. */
+val OPT_IN = setOf(GANGER)
 
 /** The switch a packet belongs to, or null for the link's own packets. */
 fun featureOf(type: String): String? = FEATURES.firstOrNull { type.startsWith(it.first) }?.second
@@ -81,4 +87,5 @@ private val FEATURES = listOf(
     "kdeconnect.battery" to "battery",
     "wildos.approve." to "approve",
     "wildos.screen" to "screen",
+    "wildos.ganger." to GANGER,
 )

@@ -20,9 +20,23 @@ data class PairedDevice(
     /** Switches turned off by hand; everything else is on. */
     val off: Set<String> = emptySet(),
     val formFactor: String = "",
+    /** Every address it last said it has. `address` is the one that last worked. */
+    val addresses: List<String> = emptyList(),
+    /** Switches that start off and were turned on by hand. */
+    val on: Set<String> = emptySet(),
+    /** Whether Ganger was on that PC when it last said. */
+    val ganger: Boolean = false,
 ) {
+    fun wants(feature: String) = if (feature in OPT_IN) feature in on else feature !in off
+
+    fun with(feature: String, wanted: Boolean) = when {
+        feature in OPT_IN -> copy(on = if (wanted) on + feature else on - feature)
+        else -> copy(off = if (wanted) off - feature else off + feature)
+    }
+
     override fun equals(other: Any?) = other is PairedDevice && id == other.id && name == other.name && address == other.address &&
-        lastSeen == other.lastSeen && off == other.off && formFactor == other.formFactor && identityKey.contentEquals(other.identityKey)
+        lastSeen == other.lastSeen && off == other.off && formFactor == other.formFactor && addresses == other.addresses && on == other.on &&
+        ganger == other.ganger && identityKey.contentEquals(other.identityKey)
 
     override fun hashCode() = id.hashCode()
 }
@@ -103,10 +117,13 @@ class Store(private val directory: File, private val sealer: Sealer) {
             val id = Crypto.deviceId(key)
             devices[id] = PairedDevice(
                 id, o.text("name"), key, secret, o.text("address"), o.long("lastSeen"),
-                o.text("off").split(' ').filter { it.isNotEmpty() }.toSet(), o.text("formFactor"),
+                words(o, "off").toSet(), o.text("formFactor"),
+                words(o, "addresses"), words(o, "on").toSet(), o.flag("ganger"),
             )
         }
     }
+
+    private fun words(o: JsonObject, key: String) = o.text(key).split(' ').filter { it.isNotEmpty() }
 
     private fun save() {
         val list = buildJsonArray {
@@ -118,6 +135,9 @@ class Store(private val directory: File, private val sealer: Sealer) {
                 put("lastSeen", d.lastSeen)
                 put("off", d.off.joinToString(" "))
                 put("formFactor", d.formFactor)
+                put("addresses", d.addresses.joinToString(" "))
+                put("on", d.on.joinToString(" "))
+                put("ganger", d.ganger)
             })
         }
         write("devices", sealer.seal(list.toString().toByteArray()))

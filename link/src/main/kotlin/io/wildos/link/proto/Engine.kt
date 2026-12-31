@@ -9,6 +9,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -32,8 +33,12 @@ interface LinkEvents {
 
 /** Ties the link's sockets to the network the PC is on. */
 interface NetworkBinder {
-    fun bind(socket: Socket) {}
+    /** The ways to an address, best first, each tying a socket to one network. None when it cannot be reached from here. */
+    fun ways(host: InetAddress): List<(Socket) -> Unit> = listOf({})
     fun bind(socket: DatagramSocket) {}
+
+    /** Whether this phone is on a local network, and not only on mobile data with a VPN. */
+    val local: Boolean get() = true
 }
 
 data class ApprovalRequest(val deviceId: String, val body: JsonObject) {
@@ -62,6 +67,7 @@ class Engine(
     private val binder: NetworkBinder = object : NetworkBinder {},
     private val listenPort: Int = PORT,
     private val peerPort: Int = PORT,
+    private val ownAddresses: () -> List<String> = Addresses::own,
 ) {
     private val sessions = ConcurrentHashMap<String, Session>()
     private val outgoing = ConcurrentHashMap<Long, Outgoing>()
@@ -71,6 +77,9 @@ class Engine(
     private val nearby = ConcurrentHashMap<String, NearbyPc>()
     private val work = Executors.newCachedThreadPool { Thread(it, "link").apply { isDaemon = true } }
     private val clock = Executors.newSingleThreadScheduledExecutor { Thread(it, "link-clock").apply { isDaemon = true } }
+    private val streams = ConcurrentHashMap<String, MutableSet<SecureChannel>>()
+    private val patience = Patience()
+    private val race = Race<SecureChannel>({ work.execute(it) }) { it.close() }
     // Connections that have not proven who they are yet.
     private val strangers = Semaphore(8)
     private val discovery = Discovery(store, { binder.bind(it) }, ::onHere, ::onAsked)
@@ -102,6 +111,7 @@ class Engine(
         discovery.stop()
         try { server?.close() } catch (_: IOException) { }
         sessions.values.forEach { it.close() }
+        streams.keys.forEach(::closeStreams)
         work.shutdown()
     }
 
@@ -110,9 +120,14 @@ class Engine(
         run {
             discovery.stop()
             discovery.start()
+            streams.values.flatten().filter { !it.onLiveAddress() }.forEach { it.close() }
             sessions.values.filter { !it.channel.onLiveAddress() }.forEach { it.close() }
+            val own = ownAddresses()
+            sessions.values.filter { it.saidAddresses != own }.forEach { it.sendIdentity() }
             dialled.clear()
-            dialAll()
+            // One still waiting on the old network must not hold up a try on the new one.
+            dialling.clear()
+            dialNow()
         }
     }
 
@@ -122,8 +137,12 @@ class Engine(
     fun reachable(id: String): Boolean = sessions.containsKey(id)
     fun peerFeatures(id: String): Set<String> = sessions[id]?.peerFeatures ?: emptySet()
 
+    /** "vpn" or "network" for the way a PC is connected now, null without a session. */
+    fun via(id: String): String? = sessions[id]?.channel?.via
+
     fun setFeature(id: String, feature: String, on: Boolean) {
-        store.update(id) { it.copy(off = if (on) it.off - feature else it.off + feature) }
+        store.update(id) { it.with(feature, on) }
+        if (feature == GANGER && !on) closeStreams(id)
         sessions[id]?.sendIdentity()
         events.changed()
     }
@@ -134,7 +153,7 @@ class Engine(
         events.changed()
     }
 
-    private fun offered(device: PairedDevice): Set<String> = available() - device.off
+    private fun offered(device: PairedDevice): Set<String> = available().filterTo(HashSet(), device::wants)
 
     fun usable(id: String, feature: String): Boolean {
         val device = store.get(id) ?: return false
@@ -144,6 +163,7 @@ class Engine(
     fun unpair(id: String) {
         val session = sessions.remove(id)
         store.remove(id)
+        closeStreams(id)
         session?.send(Packet.of(Types.UNPAIR))
         session?.closeAfterSending()
         events.removed(id)
@@ -178,10 +198,7 @@ class Engine(
     /** Fetches the file that came with a packet. Blocks until it is all there. */
     fun fetch(id: String, packet: Packet, into: OutputStream, progress: (Long) -> Unit = {}) {
         val device = store.get(id) ?: throw IOException("Not paired")
-        val host = sessions[id]?.address ?: device.address
-        val channel = SecureChannel.client(dialSocket(host, packet.payloadPort.takeIf { it in 1..65535 } ?: peerPort), store.identity, deviceName()) {
-            it.contentEquals(device.identityKey)
-        }
+        val channel = connect(device, packet.payloadPort.takeIf { it in 1..65535 } ?: peerPort)
         try {
             channel.readTimeout(60_000)
             channel.output.write(Packet.of(Types.PAYLOAD_FETCH) { put("packetId", packet.id) }.line())
@@ -206,6 +223,32 @@ class Engine(
             channel.close()
         }
     }
+
+    /**
+     * Opens a connection of its own beside the session. After the packet that
+     * says what it is for, it is raw bytes both ways.
+     */
+    fun openStream(id: String, type: String, body: JsonObjectBuilder.() -> Unit): SecureChannel {
+        val device = store.get(id) ?: throw IOException("Not paired")
+        if (!usable(id, featureOf(type) ?: throw IOException("No such stream"))) throw IOException("Not connected")
+        val channel = connect(device, peerPort)
+        val open = streams.getOrPut(id) { ConcurrentHashMap.newKeySet() }
+        open.add(channel)
+        channel.onClose = { open.remove(channel) }
+        try {
+            // Turned off or gone while it was being opened.
+            if (!usable(id, featureOf(type)!!)) throw IOException("Not connected")
+            channel.readTimeout(0)
+            channel.output.write(Packet.of(type, body).line())
+            channel.output.flush()
+            return channel
+        } catch (e: IOException) {
+            channel.close()
+            throw e
+        }
+    }
+
+    private fun closeStreams(id: String) = streams.remove(id)?.toList()?.forEach { it.close() } ?: Unit
 
     private fun serve(channel: SecureChannel, deviceId: String, packetId: Long) {
         val out = outgoing[packetId]
@@ -292,31 +335,43 @@ class Engine(
     }
 
     private fun onAsked(deviceId: String, address: String, port: Int) {
+        val device = store.get(deviceId) ?: return
         val now = System.currentTimeMillis()
         if (reachable(deviceId) || now - (dialled[deviceId] ?: 0) < 10_000) return
         dialled[deviceId] = now
-        run { dial(address, port) }
+        run { dial(device, listOf(address), port) }
     }
 
     private fun tick() {
         sessions.values.forEach { it.keepAlive() }
+        if (binder.local || patience.due(System.currentTimeMillis())) dialAll()
+    }
+
+    /** Tries now, and often again for a while: something changed, or someone is waiting. */
+    fun dialNow() {
+        patience.reset()
+        patience.due(System.currentTimeMillis())
         dialAll()
     }
 
-    /** Tries every paired PC that is not connected, now. */
-    fun dialAll() {
+    /** Tries every paired PC that is not connected. */
+    private fun dialAll() {
         val lost = store.all().filter { !reachable(it.id) }
-        // On mobile data alone there is no local network to find a PC on.
-        if (lost.isEmpty() || !running || discovery.broadcasts().isEmpty()) return
-        lost.filter { it.address.isNotEmpty() }.forEach { run { dial(it.address, peerPort) } }
-        // The address may be another device's by now; the query finds the PC wherever it is.
-        run { discovery.query(lost, port, false) }
+        if (lost.isEmpty() || !running) return
+        lost.forEach { run { dial(it, Addresses.candidates(it), peerPort) } }
+        // An address may be another device's by now; the query finds the PC wherever it is on this network.
+        if (discovery.broadcasts().isNotEmpty()) run { discovery.query(lost, port, false) }
     }
 
-    private fun dialSocket(host: String, port: Int): Socket {
+    private fun tries(host: String, port: Int): List<() -> Socket> {
+        val address = Addresses.literal(host) ?: return emptyList()
+        return binder.ways(address).map { way -> { dialSocket(address, port, way) } }
+    }
+
+    private fun dialSocket(host: InetAddress, port: Int, way: (Socket) -> Unit): Socket {
         val socket = Socket()
         try {
-            binder.bind(socket)
+            way(socket)
             socket.connect(InetSocketAddress(host, port), 5000)
             return socket
         } catch (e: IOException) {
@@ -325,17 +380,24 @@ class Engine(
         }
     }
 
-    private fun dial(host: String, port: Int) {
-        if (!dialling.add("$host:$port")) return
+    /** The first of a device's addresses that proves to be that device. */
+    private fun reach(device: PairedDevice, hosts: List<String>, port: Int): SecureChannel? = race.run(
+        hosts.distinct().flatMap { tries(it, port) }.map { dial ->
+            { SecureChannel.client(dial(), store.identity, deviceName()) { it.contentEquals(device.identityKey) } }
+        },
+    )
+
+    private fun connect(device: PairedDevice, port: Int): SecureChannel =
+        reach(device, listOfNotNull(sessions[device.id]?.address) + Addresses.candidates(device), port) ?: throw IOException("Out of reach")
+
+    private fun dial(device: PairedDevice, hosts: List<String>, port: Int) {
+        if (!dialling.add("${device.id}:$port")) return
         val channel = try {
-            SecureChannel.client(dialSocket(host, port), store.identity, deviceName()) { store.byKey(it) != null }
-        } catch (_: IOException) {
-            return
+            reach(device, hosts, port)
         } finally {
-            dialling.remove("$host:$port")
+            dialling.remove("${device.id}:$port")
         }
-        val device = store.byKey(channel.peerKey) ?: return channel.close()
-        Session(device.id, channel, dialledHere = true).open()
+        if (channel != null) Session(device.id, channel, dialledHere = true).open()
     }
 
     private fun accept(listening: ServerSocket) {
@@ -406,12 +468,16 @@ class Engine(
         @Volatile var peerFeatures: Set<String> = emptySet()
         var formFactor = ""
         @Volatile private var lastSent = 0L
+        @Volatile var saidAddresses: List<String> = emptyList()
+            private set
         private val writer = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, LinkedBlockingQueue(1000)) {
             Thread(it, "link-write").apply { isDaemon = true }
         }
 
         fun sendIdentity() {
             val device = store.get(deviceId) ?: return
+            val own = ownAddresses()
+            saidAddresses = own
             send(Packet.of(Types.IDENTITY) {
                 put("deviceName", deviceName())
                 put("deviceType", "phone")
@@ -419,6 +485,7 @@ class Engine(
                 put("formFactor", "android")
                 put("features", buildJsonArray { offered(device).sorted().forEach { add(JsonPrimitive(it)) } })
                 put("port", port)
+                put("addresses", buildJsonArray { own.forEach { add(JsonPrimitive(it)) } })
             })
         }
 
@@ -474,7 +541,10 @@ class Engine(
             peerFeatures = packet.body.items("features").mapNotNull { (it as? JsonPrimitive)?.content }.toSet()
             formFactor = packet.body.text("formFactor").takeIf { it == "laptop" || it == "desktop" } ?: ""
             val name = packet.body.text("deviceName").take(64)
-            if (name.isNotEmpty()) store.update(deviceId) { it.copy(name = name) }
+            val addresses = if ("addresses" in packet.body) Addresses.parse(packet.body.items("addresses").map { (it as? JsonPrimitive)?.content ?: "" }) else null
+            store.update(deviceId) {
+                it.copy(name = name.ifEmpty { it.name }, addresses = addresses ?: it.addresses, ganger = packet.body.flag("ganger"))
+            }
         }
 
         private fun handle(packet: Packet) {
@@ -489,6 +559,7 @@ class Engine(
                 Types.UNPAIR -> {
                     sessions.remove(deviceId, this)
                     store.remove(deviceId)
+                    closeStreams(deviceId)
                     events.removed(deviceId)
                     close()
                 }
@@ -517,6 +588,7 @@ class Engine(
             channel.close()
             writer.shutdown()
             if (sessions.remove(deviceId, this)) {
+                closeStreams(deviceId)
                 store.update(deviceId) { it.copy(lastSeen = System.currentTimeMillis()) }
                 events.changed()
             }
@@ -533,19 +605,22 @@ class Engine(
      */
     fun pair(host: String, onStart: (Pairing) -> Unit, onCode: (String, String) -> Unit): PairedDevice {
         val socket = try {
-            dialSocket(host, Pairing.PORT)
+            val address = InetAddress.getByName(host)
+            binder.ways(address).firstNotNullOfOrNull { way ->
+                try { dialSocket(address, Pairing.PORT, way) } catch (_: IOException) { null }
+            }
         } catch (_: IOException) {
-            throw Pairing.Failed("unreachable")
+            null
         } catch (_: IllegalArgumentException) {
-            throw Pairing.Failed("unreachable")
-        }
+            null
+        } ?: throw Pairing.Failed("unreachable")
         val pairing = Pairing(socket, store.identity, deviceName(), onCode)
         onStart(pairing)
         val device = pairing.run()
         sessions.remove(device.id)?.close()
         store.put(device)
         events.changed()
-        clock.schedule({ quietly { dialAll() } }, 700, TimeUnit.MILLISECONDS)
+        clock.schedule({ quietly { dialNow() } }, 700, TimeUnit.MILLISECONDS)
         return device
     }
 

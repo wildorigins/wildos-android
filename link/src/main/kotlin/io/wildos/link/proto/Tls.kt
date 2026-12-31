@@ -42,6 +42,12 @@ class SecureChannel private constructor(
     val output: OutputStream = protocol.outputStream
     val address: String = socket.inetAddress?.hostAddress?.substringBefore('%') ?: ""
 
+    /** The network this runs over, as the PC names it too: "vpn" or "network". */
+    val via: String = if (Addresses.overVpn(socket.localAddress)) "vpn" else "network"
+
+    /** Told when this end closes, possibly more than once. */
+    @Volatile var onClose: () -> Unit = {}
+
     /** How long a read may wait before the other end counts as gone. */
     fun readTimeout(ms: Int) {
         socket.soTimeout = ms
@@ -68,6 +74,7 @@ class SecureChannel private constructor(
             socket.close()
         } catch (_: IOException) {
         }
+        onClose()
     }
 
     companion object {

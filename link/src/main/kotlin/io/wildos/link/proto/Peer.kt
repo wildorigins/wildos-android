@@ -19,7 +19,7 @@ fun main(args: Array<String>) {
     fun say(text: String) = synchronized(System.out) { println(text); System.out.flush() }
     engine = Engine(
         store, { "Test Android" },
-        { setOf("notifications", "sms", "telephony", "clipboard", "share", "findmyphone", "mpris", "battery", "approve") },
+        { setOf("notifications", "sms", "telephony", "clipboard", "share", "findmyphone", "mpris", "battery", "approve", GANGER) },
         object : LinkEvents {
             override fun connected(deviceId: String) = say("connected ${store.get(deviceId)?.name} ${engine.peerFeatures(deviceId).sorted()}")
             override fun removed(deviceId: String) = say("removed $deviceId")
