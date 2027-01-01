@@ -12,8 +12,8 @@ android {
         applicationId = "io.wildos.link"
         minSdk = 30
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.1.6-alpha"
+        versionCode = 8
+        versionName = "0.1.7-alpha"
     }
 
     // Android only updates an app signed with the same key, so the release

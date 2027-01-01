@@ -72,11 +72,15 @@
     <string name="cancel">Cancel</string>
     <string name="unlink">Unlink</string>
 
-    <string name="screen">Home screen on the PC</string>
-    <string name="screen_text">A small picture in the Phone widget. Some banking apps won\'t run while it is on.</string>
-    <string name="screen_title">Allow accessibility access</string>
-    <string name="screen_how">Android only lets an app picture the home screen through Accessibility. On the next screen, find Wild OS Link under Downloaded apps or Installed apps, turn it on, then come back here. It takes no pictures of your apps, messages or lock screen.\n\nSome banking apps won\'t run while this is on. If yours stops, turn it off again in Accessibility.</string>
-    <string name="screen_service">Sends your linked PC a small picture of your home screen for its Phone widget. It takes no pictures of your apps, messages or lock screen.</string>
+    <string name="live">Use this phone from the PC</string>
+    <string name="live_text">Shows this phone\'s screen on the PC when you say yes here. It asks every time.</string>
+    <string name="live_ask">Show this screen on %1$s?</string>
+    <string name="live_ask_text">Everything on your screen can be seen there until you stop.</string>
+    <string name="live_show">Show</string>
+    <string name="live_not_now">Not now</string>
+    <string name="live_pair">Pair with %1$s</string>
+    <string name="live_pair_text">Tap here, choose Pair new device, then %1$s.</string>
+    <string name="live_on">Your screen is showing on %1$s</string>
     <string name="listener_title">Allow notification access</string>
     <string name="listener_text">On the next screen, turn on Wild OS Link, then come back here.</string>
     <string name="blocked_title">Android is blocking this</string>

@@ -58,6 +58,8 @@ class ActionReceiver : BroadcastReceiver() {
             COPY -> Clip.put(extra, false)
             STOP_RING -> Ring.stop()
             DENY -> Approvals.answer(extra, false)
+            NO_LIVE -> Live.refuse("declined")
+            STOP_LIVE -> LiveService.stop()
         }
         Notices.manager(context).cancel(intent.getIntExtra("id", 0))
     }
@@ -66,5 +68,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val COPY = "copy"
         const val STOP_RING = "stop-ring"
         const val DENY = "deny"
+        const val NO_LIVE = "no-live"
+        const val STOP_LIVE = "stop-live"
     }
 }
