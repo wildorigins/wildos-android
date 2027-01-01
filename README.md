@@ -12,7 +12,7 @@ Links an Android phone (Android 11 or newer) with a Wild OS PC, for everything i
 2. On the PC, open Settings > Linked devices and choose Link a device. The PC's network has to be marked as Home in Settings > Privacy and security > Firewall.
 3. In the app, tap Link a PC, check that both show the same code and confirm on both.
 
-Android holds back notifications, texts and accessibility from apps that don't come from an app store. When that happens the app says so and takes you to the right place: App info, the three dots at the top, Allow restricted settings.
+Android holds back notifications and texts from apps that don't come from an app store. When that happens the app says so and takes you to the right place: App info, the three dots at the top, Allow restricted settings.
 
 The app doesn't update by itself yet. New versions are on the releases page and install over the old one.
 
@@ -29,11 +29,13 @@ What works:
 - Battery and signal on the PC.
 - Away from home, over your own VPN. With Tailscale or WireGuard on both the phone and the PC, the app finds the PC through it, and says "Connected over your VPN". Nothing of ours sits in between.
 - Ganger, if the PC has it: see what your coding agents are doing, answer their questions, allow an address, read the chat and the changes, try the page an agent is building, review, merge, and start new jobs. It starts switched off, under On your PC. Questions arrive as notifications with the app closed, and can be answered from the lock screen once you unlock the phone. Merging, and always allowing an address, take your fingerprint, or the screen lock on a phone without a sensor. This needs a wildos-link and a Ganger that know about it; until the PC says so, the switch isn't there.
-- A small picture of your home screen in the PC's Phone widget. It starts switched off, because Android only allows it through Accessibility. Some banking apps won't run while any app has that, so turn it off again if yours stops. It is never taken of an app, the recent apps, your notifications or the lock screen, and not at all on a launcher where the app can't be sure.
+- Your phone's screen in the phone drawer on the PC's taskbar, to use from there with the mouse and keyboard. The phone asks every time, and shows nothing until you say yes. The picture goes over your network. The mouse and keyboard go over Bluetooth, which you pair once from the drawer. The phone's screen has to be on, and apps that hide their screen, as many banks do, stay hidden. It needs wildos-link 0.1.13.
 
 RCS chats in Google Messages stay on the phone, because Android lets no other app read them. They still show as notifications you can reply to. Android 15 and newer also hides sign-in codes that come from other apps, but not those sent by text. Turning off Enhanced notifications in Android's settings may bring them back.
 
-Not possible from an ordinary Android app: call audio through the PC and switching the hotspot on. The phone's camera on the PC and controlling the phone from it are not built.
+Not possible from an ordinary Android app: call audio through the PC and switching the hotspot on. The phone's camera on the PC is not built.
+
+The app never asks for Accessibility or USB debugging, which some banking apps refuse to run with. If you turned Accessibility on for an older version, Android takes it away with this one.
 
 It speaks the same protocol as Wild OS Mobile, so any PC with Linked devices can link with it.
 
