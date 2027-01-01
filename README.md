@@ -37,6 +37,8 @@ Not possible from an ordinary Android app: call audio through the PC and switchi
 
 The app never asks for Accessibility or USB debugging, which some banking apps refuse to run with. If you turned Accessibility on for an older version, Android takes it away with this one.
 
+The protocol is based on [KDE Connect](https://kdeconnect.kde.org), and most of the messages are its own, which is why you'll see `kdeconnect.` through the code. Messages that start with `wildos.` are ours, for what KDE Connect doesn't have. Thank you to the KDE Connect team for their work.
+
 It speaks the same protocol as Wild OS Mobile, so any PC with Linked devices can link with it.
 
 ## Build
