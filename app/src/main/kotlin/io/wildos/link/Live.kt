@@ -140,16 +140,12 @@ class LiveActivity : Activity() {
         )
     }
 
-    /** The list of devices to pair with, or the page it is on where a maker has left that out. */
+    /** Android keeps its list of devices to pair with from apps, so this is the page it is one tap away on. */
     private fun openPairing() {
-        for (page in listOf("android.settings.BLUETOOTH_PAIRING_SETTINGS", Settings.ACTION_BLUETOOTH_SETTINGS)) {
-            try {
-                return startActivity(Intent(page))
-            } catch (e: ActivityNotFoundException) {
-                Log.i(Link.TAG, "no $page here")
-            } catch (e: SecurityException) {
-                Log.i(Link.TAG, "$page is not open to apps here")
-            }
+        try {
+            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            Log.w(Link.TAG, "no Bluetooth settings here")
         }
     }
 
