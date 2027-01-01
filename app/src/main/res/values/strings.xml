@@ -78,6 +78,8 @@
     <string name="live_ask_text">Everything on your screen can be seen there until you stop.</string>
     <string name="live_show">Show</string>
     <string name="live_not_now">Not now</string>
+    <string name="live_pair">Pair with %1$s to use this phone from it</string>
+    <string name="live_pair_text">Tap here, then choose %1$s in the list.</string>
     <string name="live_on">Your screen is showing on %1$s</string>
     <string name="listener_title">Allow notification access</string>
     <string name="listener_text">On the next screen, turn on Wild OS Link, then come back here.</string>

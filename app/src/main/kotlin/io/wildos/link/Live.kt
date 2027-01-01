@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
@@ -42,7 +44,9 @@ import java.io.IOException
 object Live {
     const val FEATURE = "live"
     private const val NOTICE = 3
+    private const val PAIR_NOTICE = 7
     private const val ASK_MS = 60_000L
+    private const val PAIR_MS = 150_000L
     private val giveUp = Runnable { refuse("unanswered") }
 
     /** Who is waiting for an answer, until there is one. */
@@ -54,7 +58,25 @@ object Live {
             "wildos.live.stop" -> Link.main.post {
                 if (asking == pc) settle() else LiveService.stopFor(pc)
             }
+            "wildos.live.pair" -> Link.main.post {
+                if ((packet.body["on"] as? JsonPrimitive)?.booleanOrNull == true) askToPair(pc) else Notices.manager().cancel(PAIR_NOTICE)
+            }
         }
+    }
+
+    /** The PC waits to be paired over Bluetooth, which only Android's own settings can do. */
+    private fun askToPair(pc: String) {
+        val name = Link.nameOf(pc)
+        val open = PendingIntent.getActivity(
+            Link.context, PAIR_NOTICE,
+            Intent(Link.context, LiveActivity::class.java).setAction(LiveActivity.PAIR).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        Notices.show(
+            PAIR_NOTICE,
+            Notices.builder(Notices.CHANNEL_APPROVE, Link.context.getString(R.string.live_pair, name), Link.context.getString(R.string.live_pair_text, name))
+                .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(PAIR_MS).build(),
+        )
     }
 
     private fun ask(pc: String) {
@@ -102,6 +124,10 @@ class LiveActivity : Activity() {
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
+        if (intent.action == PAIR) {
+            openPairing()
+            return finish()
+        }
         pc = intent.getStringExtra("pc").orEmpty()
         if (!Live.waiting(pc)) return finish()
         if (saved != null) return
@@ -112,6 +138,23 @@ class LiveActivity : Activity() {
             else manager.createScreenCaptureIntent(),
             1,
         )
+    }
+
+    /** The list of devices to pair with, or the page it is on where a maker has left that out. */
+    private fun openPairing() {
+        for (page in listOf("android.settings.BLUETOOTH_PAIRING_SETTINGS", Settings.ACTION_BLUETOOTH_SETTINGS)) {
+            try {
+                return startActivity(Intent(page))
+            } catch (e: ActivityNotFoundException) {
+                Log.i(Link.TAG, "no $page here")
+            } catch (e: SecurityException) {
+                Log.i(Link.TAG, "$page is not open to apps here")
+            }
+        }
+    }
+
+    companion object {
+        const val PAIR = "pair"
     }
 
     @Deprecated("Deprecated in Java")
