@@ -2,7 +2,7 @@
 """The app itself, on the test phone, against the real wildos-link daemon.
 
     tools/emulator.sh start; tools/emulator.sh ready
-    tests/app.py [--apk APK] [--shots DIR] [--keep] [--agents]
+    tests/app.py [--apk APK] [--shots DIR] [--keep] [--agents] [--real CHECKOUT]
 
 Pairs through the app's own screens, then checks each integration with the
 app out of sight. --keep leaves the PC and the pairing up afterwards.
@@ -29,6 +29,7 @@ ap.add_argument("--daemon", help="a wildos-link build folder, for trying a chang
 ap.add_argument("--shots")
 ap.add_argument("--keep", action="store_true")
 ap.add_argument("--agents", action="store_true", help="only Ganger, played by tests/ganger.py")
+ap.add_argument("--real", metavar="CHECKOUT", help="only Ganger, the real one from this built checkout; the image needs git, and NODE its bin folder")
 ap.add_argument("--only", help="with --agents, some parts of it: finger,switch,listed")
 args = ap.parse_args()
 
@@ -150,7 +151,12 @@ def clean():
 
 clean()
 run("docker", "network", "create", "--internal", NET)
-run("docker", "run", "-d", "--memory", "1g", "--memory-swap", "1g", "--oom-score-adj", "1000", "--name", PC, "--hostname", "studio-pc", "--network", NET, "-v", f"{args.link_tests}:/t:ro", "-v", f"{HERE}/tests:/a:ro",
+MEMORY = "3g" if args.real else "1g"
+REAL = []
+if args.real:
+    NODE = os.environ["NODE"]
+    REAL = [x for place in (os.path.abspath(args.real), os.path.dirname(NODE)) for x in ("-v", f"{place}:{place}:ro")]
+run("docker", "run", "-d", "--memory", MEMORY, "--memory-swap", MEMORY, "--oom-score-adj", "1000", "--name", PC, *REAL, "--hostname", "studio-pc", "--network", NET, "-v", f"{args.link_tests}:/t:ro", "-v", f"{HERE}/tests:/a:ro",
     *(["-v", f"{args.daemon}/wildos-link:/usr/libexec/wildos/wildos-link:ro"] if args.daemon else []),
     "--entrypoint", "sleep", args.image, "infinity")
 run("docker", "network", "connect", NET, PHONE)
@@ -222,6 +228,12 @@ picture_message(f"An old picture {RUN}", int(time.time()) - 60, 1)
 if args.agents:
     # The PC says it has Ganger from the start; the last checks take it away.
     run("docker", "exec", "-d", PC, "python3", "/a/ganger.py", "/tmp/ganger")
+if args.real:
+    checkout = os.path.abspath(args.real)
+    run("docker", "exec", "-d", "-w", checkout, PC, "bash", "-c", f". /tmp/env; export PATH={NODE}:$PATH; exec npx tsx /a/real-ganger.mts {checkout} /tmp/ganger >/tmp/ganger.log 2>&1")
+    if not check(until(lambda: "READY" in pc("cat /tmp/ganger.log"), 60), "Ganger starts on the PC"):
+        print(pc("tail -30 /tmp/ganger.log"))
+        sys.exit(1)
 link("Pair", "network")
 tap("^Link a PC$")
 until(lambda: find("Looking on this network"))
@@ -257,6 +269,9 @@ def tell(kind, **body):
     link("Send", device, kind, json.dumps(body))
 
 
+if args.real:
+    import real
+    sys.exit(real.checks(sys.modules[__name__]))
 if args.agents:
     import agents
     sys.exit(agents.checks(sys.modules[__name__]))

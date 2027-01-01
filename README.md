@@ -53,6 +53,7 @@ The app is then in `app/build/outputs/apk/release`. Without a signing key it is 
     tools/emulator.sh start && tools/emulator.sh ready
     tests/app.py                    # the app on Android 16 against the real wildos-link
     tests/app.py --agents           # Ganger in the app, with tests/ganger.py answering for the PC
+    tests/app.py --real CHECKOUT    # the same against a real Ganger, from a built checkout of it
 
 The last three need a Wild OS image and a checkout of the Wild OS repo. `tests/app.py --daemon FOLDER` tries a changed wildos-link, and `--shots FOLDER` keeps a picture of every screen. `tests/agents.py` enrols a fingerprint on the emulator, so the prompts are Android's own. The containers have a limit on their memory and are the first to go when the PC runs out.
 
