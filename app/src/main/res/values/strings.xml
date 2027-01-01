@@ -72,6 +72,13 @@
     <string name="cancel">Cancel</string>
     <string name="unlink">Unlink</string>
 
+    <string name="live">Use this phone from the PC</string>
+    <string name="live_text">Shows this phone\'s screen on the PC when you say yes here. It asks every time.</string>
+    <string name="live_ask">Show this screen on %1$s?</string>
+    <string name="live_ask_text">Everything on your screen can be seen there until you stop.</string>
+    <string name="live_show">Show</string>
+    <string name="live_not_now">Not now</string>
+    <string name="live_on">Your screen is showing on %1$s</string>
     <string name="screen">Home screen on the PC</string>
     <string name="screen_text">A small picture in the Phone widget. Some banking apps won\'t run while it is on.</string>
     <string name="screen_title">Allow accessibility access</string>

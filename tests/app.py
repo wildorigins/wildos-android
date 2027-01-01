@@ -31,9 +31,12 @@ ap.add_argument("--keep", action="store_true")
 ap.add_argument("--agents", action="store_true", help="only Ganger, played by tests/ganger.py")
 ap.add_argument("--real", metavar="CHECKOUT", help="only Ganger, the real one from this built checkout; the image needs git, and NODE its bin folder")
 ap.add_argument("--only", help="with --agents, some parts of it: finger,switch,listed")
+ap.add_argument("--live", action="store_true", help="only the phone's screen on the PC")
 args = ap.parse_args()
 
-PHONE, PC, NET, APP = "wildos-android-phone", "wla-app-pc", "wla-app-net", args.package
+# PHONE and NAME let a second run go on beside another.
+PHONE, APP = os.environ.get("PHONE", "wildos-android-phone"), args.package
+PC, NET = (f"{os.environ.get('NAME', 'wla-app')}-{x}" for x in ("pc", "net"))
 failed = []
 # In every name and message, so nothing an earlier run left counts for this one.
 RUN = time.strftime("%H%M%S")
@@ -272,6 +275,9 @@ def tell(kind, **body):
 if args.real:
     import real
     sys.exit(real.checks(sys.modules[__name__]))
+if args.live:
+    import live
+    sys.exit(live.checks(sys.modules[__name__]))
 if args.agents:
     import agents
     sys.exit(agents.checks(sys.modules[__name__]))

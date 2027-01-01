@@ -62,6 +62,7 @@ object Types {
     const val APPROVE_REQUEST = "wildos.approve.request"
     const val APPROVE_RESPONSE = "wildos.approve.response"
     const val GANGER_STREAM = "wildos.ganger.stream"
+    const val LIVE_STREAM = "wildos.live.stream"
 }
 
 const val GANGER = "ganger"
@@ -87,5 +88,6 @@ private val FEATURES = listOf(
     "kdeconnect.battery" to "battery",
     "wildos.approve." to "approve",
     "wildos.screen" to "screen",
+    "wildos.live." to "live",
     "wildos.ganger." to GANGER,
 )

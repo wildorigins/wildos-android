@@ -263,6 +263,9 @@ class MainActivity : ComponentActivity() {
             }
             Feature(pc, seen, Icons.play, R.string.media, R.string.media_text, "mpris") {}
             Feature(pc, seen, Icons.find, R.string.ring, R.string.ring_text, "findmyphone") {}
+            Feature(pc, seen, Icons.phone, R.string.live, R.string.live_text, Live.FEATURE) {
+                if (Build.VERSION.SDK_INT >= 33) askFor(Manifest.permission.POST_NOTIFICATIONS)
+            }
             Feature(pc, seen, Icons.phone, R.string.screen, R.string.screen_text, HomePicture.FEATURE) { explain = homePicture }
         }
         Group(stringResource(R.string.group_security)) {
