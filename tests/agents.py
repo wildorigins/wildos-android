@@ -84,6 +84,11 @@ def checks(t):
     def fresh():
         do("fill")
         agents()
+        # The list keeps its place from the time before.
+        for _ in range(4):
+            if find("^Controls$"):
+                break
+            sh("input swipe 500 900 500 1700 200")
 
     def back_key():
         sh("input keyevent BACK")
