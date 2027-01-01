@@ -175,7 +175,7 @@
     <string name="cant_reach">Can\'t reach %1$s</string>
     <string name="cant_reach_text">Your agents carry on without the phone. Away from home, turn on your VPN.</string>
     <string name="agents_closed">Ganger isn\'t running on %1$s</string>
-    <string name="agents_closed_text">Open it on the PC and your agents show up here.</string>
+    <string name="agents_closed_text">Open it on the PC and your agents show up here. If it\'s open already, update it in the Store, then quit it and open it again.</string>
     <string name="agents_refused">Turned off on %1$s</string>
     <string name="agents_refused_text">On the PC, open Settings, then Linked devices, and turn on Ganger for this phone.</string>
     <string name="as_of">As of %1$s</string>
