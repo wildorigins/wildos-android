@@ -60,9 +60,9 @@ private fun More(job: Job, stage: Stage) {
     SheetTitle(job.title)
     Rows {
         Item(stringResource(R.string.hand_off), press = { stage.sheet("who") }, start = { Glyph(Icons.agents) }, whole = true)
-        Item(stringResource(R.string.checkpoints), press = { stage.sheet("checkpoints") }, start = { Glyph(Icons.history) }, whole = true)
+        if (!job.chat) Item(stringResource(R.string.checkpoints), press = { stage.sheet("checkpoints") }, start = { Glyph(Icons.history) }, whole = true)
         val waiting = job.state == Job.UP_NEXT || job.state == Job.STOPPED
-        Item(stringResource(if (waiting) R.string.remove_job else R.string.stop_job), press = {
+        if (job.state != Job.IDLE) Item(stringResource(if (waiting) R.string.remove_job else if (job.chat) R.string.stop_chat else R.string.stop_job), press = {
             stage.sheet("")
             Agents.act(if (waiting) R.string.removed else R.string.stopped, { stage.home(job.id) }) { if (waiting) it.remove(job.id) else it.stop(job.id) }
         }, start = { Glyph(Icons.square, Wild.danger) }, ink = Wild.danger, whole = true)

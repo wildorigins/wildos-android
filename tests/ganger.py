@@ -52,6 +52,8 @@ def sample():
         job("search", "Faster product search", "storefront", "codex", "working", 0, line="Reading files"),
         job("mail", "Send the reminder emails", "booking-app", "claude", "up_next", 0, waitsFor=[2]),
         job("icons", "Tidy up the icons", "docs-site", "gemini", "stopped", 40),
+        job("site", "Words for the new site", "", "claude", "working", 3, line="Thinking", chat=True),
+        job("names", "Names for the shop", "", "claude", "idle", 65, chat=True),
     ]
 
 
@@ -124,7 +126,7 @@ class Pc:
         def those(*states):
             return [j for j in self.jobs if j["state"] in states]
         return {"at": ago(0), "paused": self.paused, "working": len(those("working")), "needsYou": those("needs_you"), "review": those("review"),
-                "active": those("working"), "upNext": those("up_next", "stopped"),
+                "active": those("working"), "upNext": those("up_next", "stopped"), "chats": those("idle"),
                 "projects": [{"id": p, "name": p} for p in ("booking-app", "storefront", "docs-site")], "project": "booking-app",
                 "agents": [{"id": a, "name": n} for a, n in NAMES.items()], "agent": "claude"}
 

@@ -142,7 +142,7 @@ def checks(t):
         sh(f"am start -n {MAIN}")
         do("fill")
         tap("^Ganger, ")
-        check(words("Needs you") and words("2 working on studio-pc"), "the list shows")
+        check(words("Needs you") and words("3 working on studio-pc"), "the list shows")
         shot("12-agents")
         check(find(r"^Waiting \d+ seconds? for you$") or find("It has carried on"), "a blocked address says how long the agent waits")
         tap("^Update the tests$")
@@ -167,6 +167,28 @@ def checks(t):
         fresh()
         tap("^Once$", scroll=1)
         check(until(lambda: said("network.answer")[-1]["answer"] == "once"), "Once needs no fingerprint")
+
+    def chats():
+        """Open chats: at work beside the jobs, idle in a list of their own."""
+        fresh()
+        for _ in range(4):
+            if find("^Names for the shop$"):
+                break
+            sh("input swipe 500 1700 500 900 200")
+        check(words("^Chats$"), "chats have their list")
+        shot("12-chats")
+        tap("^Names for the shop$", scroll=4)
+        check(words("^Message$") and not find("^Changes$") and not find("^Preview$"), "a chat opens as a conversation only")
+        shot("12-chat")
+        tap("^More$")
+        check(words("Hand to another agent") and not find("^Checkpoints$") and not find("^Stop"), "with nothing to stop while it is idle")
+        back_key()
+        back_key()
+        tap("^Words for the new site$", scroll=4)
+        tap("^More$")
+        check(words("^Stop this chat$"), "one at work can be stopped")
+        back_key()
+        back_key()
 
     def job():
         """Inside a job."""
@@ -518,7 +540,7 @@ def checks(t):
         check(until(lambda: not find("See and manage your agents"), 20), "a PC without Ganger has no switch")
         t.pc("mv /tmp/ganger/gone /tmp/ganger/server-id")
 
-    parts = [finger, switch, listed, job, review, controls, new, away, locked_up, shapes, off]
+    parts = [finger, switch, listed, chats, job, review, controls, new, away, locked_up, shapes, off]
     for part in parts:
         if not t.args.only or part.__name__ in t.args.only.split(","):
             mark[0] = len(log())

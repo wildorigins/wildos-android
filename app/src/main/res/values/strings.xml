@@ -249,6 +249,7 @@
     <string name="message">Message</string>
     <string name="job_part">part %1$d of %2$d</string>
     <string name="chat">Chat</string>
+    <string name="chats">Chats</string>
     <string name="changes">Changes</string>
     <string name="preview">Preview</string>
     <string name="tell_agent">Tell %1$s what to change</string>
@@ -269,6 +270,7 @@
     <string name="checkpoint_turn">After a step</string>
     <string name="back_to">Back to %1$s</string>
     <string name="stop_job">Stop this job</string>
+    <string name="stop_chat">Stop this chat</string>
     <string name="remove_job">Remove this job</string>
     <string name="stopped">Stopped</string>
     <string name="removed">Removed</string>

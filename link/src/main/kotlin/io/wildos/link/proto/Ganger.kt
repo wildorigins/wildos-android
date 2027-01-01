@@ -32,7 +32,7 @@ data class Part(val index: Int, val total: Int)
 data class Job(
     val id: String, val title: String, val project: String, val agent: String, val agentName: String, val state: String, val since: Long,
     val part: Part?, val line: String, val question: Question?, val network: NetworkAsk?, val error: String,
-    val files: Int?, val checks: String, val waitsFor: List<Int>,
+    val files: Int?, val checks: String, val waitsFor: List<Int>, val chat: Boolean,
 ) {
     companion object {
         const val NEEDS_YOU = "needs_you"
@@ -41,6 +41,9 @@ data class Job(
         const val UP_NEXT = "up_next"
         const val STOPPED = "stopped"
 
+        /** A chat that waits for someone to say something. */
+        const val IDLE = "idle"
+
         fun of(o: JsonObject) = Job(
             o.text("id"), o.text("title"), o.text("project"), o.text("agent"), o.text("agentName").ifEmpty { o.text("agent") }, o.text("state"), o.time("since"),
             o.child("part")?.let { Part(it.long("index").toInt(), it.long("total").toInt()) },
@@ -48,21 +51,21 @@ data class Job(
             o.child("question")?.let { Question(it.text("requestId"), it.text("text"), choices(it), it.flag("freeText")) },
             o.child("network")?.let { NetworkAsk(it.text("requestId"), it.text("host"), it.time("holdUntil")) },
             o.text("error"), o.number("files"), o.text("checks"),
-            o.items("waitsFor").mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() },
+            o.items("waitsFor").mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }, o.flag("chat"),
         )
     }
 }
 
 data class Snapshot(
-    val at: Long, val paused: Boolean, val working: Int, val needsYou: List<Job>, val review: List<Job>, val active: List<Job>, val upNext: List<Job>,
+    val at: Long, val paused: Boolean, val working: Int, val needsYou: List<Job>, val review: List<Job>, val active: List<Job>, val upNext: List<Job>, val chats: List<Job>,
     val projects: List<Named>, val project: String, val agents: List<Named>, val agent: String,
 ) {
-    val all get() = needsYou + review + active + upNext
+    val all get() = needsYou + review + active + upNext + chats
     fun job(id: String) = all.firstOrNull { it.id == id }
 
     companion object {
         fun of(o: JsonObject) = Snapshot(
-            o.time("at"), o.flag("paused"), o.long("working").toInt(), jobs(o, "needsYou"), jobs(o, "review"), jobs(o, "active"), jobs(o, "upNext"),
+            o.time("at"), o.flag("paused"), o.long("working").toInt(), jobs(o, "needsYou"), jobs(o, "review"), jobs(o, "active"), jobs(o, "upNext"), jobs(o, "chats"),
             named(o, "projects"), o.text("project"), named(o, "agents"), o.text("agent"),
         )
 

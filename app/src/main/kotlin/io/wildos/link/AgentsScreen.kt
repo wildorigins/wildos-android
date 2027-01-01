@@ -192,6 +192,9 @@ private fun Sections(jobs: Jobs, now: Long, stage: Stage) {
             }
         }
     }
+    if (snapshot.chats.isNotEmpty()) Section(stringResource(R.string.chats)) {
+        Rows { snapshot.chats.forEach { job -> Item(job.title, job.project.ifEmpty { job.agentName }, { stage.go("job:${job.id}") }, { AgentMark(job.agent, job.agentName) }) { Aside(span(jobs.age(job.since, now))) } } }
+    }
     if (snapshot.upNext.isNotEmpty()) Section(stringResource(R.string.up_next)) {
         Rows { snapshot.upNext.forEach { job -> Item(job.title, waiting(job, snapshot.paused), { stage.go("job:${job.id}") }, { AgentMark(job.agent, job.agentName) }) } }
     }

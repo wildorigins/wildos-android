@@ -86,8 +86,9 @@ fun JobScreen(id: String, reply: Boolean, jobs: Jobs, stage: Stage) {
         TopBar(job.title, listOfNotNull(job.agentName, job.project.ifEmpty { null }, pieces).joinToString(", "), { stage.go("") }) {
             IconButton(Icons.dots, stringResource(R.string.more), enabled = jobs.live) { stage.sheet("more") }
         }
-        Segments(listOf(stringResource(R.string.chat), stringResource(R.string.changes), stringResource(R.string.preview)), part) { part = it }
-        when (part) {
+        // A chat is only a conversation: there is nothing of its own to compare or preview.
+        if (!job.chat) Segments(listOf(stringResource(R.string.chat), stringResource(R.string.changes), stringResource(R.string.preview)), part) { part = it }
+        when (if (job.chat) 0 else part) {
             0 -> Chat(job, open, jobs, reply, stage)
             1 -> Changes(job, jobs)
             else -> PreviewPart(job, open?.open?.preview, open?.open != null, jobs)
